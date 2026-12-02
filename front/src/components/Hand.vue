@@ -46,8 +46,9 @@ const overlapOffset = computed(() => {
   if (n <= 1) return 0;
 
   const available = (stage.w || 1280) - (compact.value ? 40 : 64);
-  // 一列就是一组同点数的牌，横向只按「列数」重叠，所以每列可以露得比扇形手牌宽得多
-  const maxStep = cardWidth.value * (compact.value ? 0.55 : 0.66);
+  // 一列就是一组同点数的牌，横向只按「列数」重叠，所以每列可以露得比扇形手牌宽得多。
+  // 收紧到 0.58/0.48 牌宽：仍能完整露出每列左上角的点数与花色，但整行更紧凑。
+  const maxStep = cardWidth.value * (compact.value ? 0.48 : 0.58);
   const fitStep = (available - cardWidth.value) / (n - 1);
   const step = Math.max(Math.min(fitStep, maxStep), cardWidth.value * 0.3);
 
