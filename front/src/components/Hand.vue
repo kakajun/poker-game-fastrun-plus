@@ -1,6 +1,6 @@
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onBeforeUnmount } from 'vue';
 import type { Card as CardType } from '../types';
 import Card from './Card.vue';
 import { duplicateOffsets } from '../lib/utils';
@@ -27,15 +27,92 @@ const sortedCards = computed(() => {
 // 同点数的牌上下交错，避免重复牌完全叠在一起看不出数量
 const verticalOffsets = computed(() => duplicateOffsets(sortedCards.value, 18));
 
-const toggleSelect = (card: CardType) => {
-  if (!props.isHuman) return;
+// 按住一张牌滑到另一张，连续的一段牌跟着起点切换选中状态；
+// 从已选中的牌开始滑就是取消这一段，从未选中的牌开始滑就是选中这一段。单击仍可点选/取消。
+const dragStartIndex = ref<number | null>(null);
+const dragCurrentIndex = ref<number | null>(null);
+const dragMoved = ref(false);
+let dragStartSelected = false;
 
-  if (selectedCards.value.has(card.id)) {
-    selectedCards.value.delete(card.id);
-  } else {
-    selectedCards.value.add(card.id);
+const applyRange = (from: number, to: number) => {
+  const lo = Math.min(from, to);
+  const hi = Math.max(from, to);
+  const next = new Set(selectedCards.value);
+
+  for (let i = lo; i <= hi; i++) {
+    const card = sortedCards.value[i];
+    if (!card) continue;
+    if (dragStartSelected) next.delete(card.id);
+    else next.add(card.id);
   }
+
+  selectedCards.value = next;
 };
+
+const indexAtPoint = (x: number, y: number): number | null => {
+  const el = document.elementFromPoint(x, y);
+  const target = el?.closest<HTMLElement>('[data-card-index]');
+  const raw = target?.dataset.cardIndex;
+  return raw === undefined ? null : Number(raw);
+};
+
+const removeDragListeners = () => {
+  window.removeEventListener('pointermove', onPointerMove);
+  window.removeEventListener('pointerup', onPointerUp);
+  window.removeEventListener('pointercancel', onPointerUp);
+};
+
+const onPointerDown = (event: PointerEvent, index: number) => {
+  if (!props.isHuman) return;
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+
+  event.preventDefault();
+  dragStartIndex.value = index;
+  dragCurrentIndex.value = index;
+  dragMoved.value = false;
+  dragStartSelected = selectedCards.value.has(sortedCards.value[index].id);
+
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
+};
+
+const onPointerMove = (event: PointerEvent) => {
+  const start = dragStartIndex.value;
+  if (start === null) return;
+
+  const index = indexAtPoint(event.clientX, event.clientY);
+  if (index === null) return;
+
+  if (index !== dragCurrentIndex.value) {
+    dragCurrentIndex.value = index;
+    dragMoved.value = true;
+  }
+
+  if (dragMoved.value) applyRange(start, index);
+};
+
+const onPointerUp = () => {
+  const start = dragStartIndex.value;
+  if (start === null) return;
+
+  // 没滑动就是单击：保持原来的点选/取消行为
+  if (!dragMoved.value) {
+    const card = sortedCards.value[start];
+    if (card) {
+      const next = new Set(selectedCards.value);
+      if (dragStartSelected) next.delete(card.id);
+      else next.add(card.id);
+      selectedCards.value = next;
+    }
+  }
+
+  dragStartIndex.value = null;
+  dragCurrentIndex.value = null;
+  removeDragListeners();
+};
+
+onBeforeUnmount(removeDragListeners);
 
 const playSelected = () => {
   const cardsToPlay = props.cards.filter(c => selectedCards.value.has(c.id));
@@ -90,18 +167,19 @@ const canPlay = computed(() => {
       <div
         v-for="(card, index) in sortedCards"
         :key="card.id"
-        class="transition-all duration-300"
+        :data-card-index="index"
+        class="transition-all duration-300 touch-none select-none"
         :style="{
           marginLeft: index === 0 ? '0' : '-145px', // More compact overlap for larger cards
           transform: `translateY(${verticalOffsets[index]}px)`,
           zIndex: index
         }"
+        @pointerdown="onPointerDown($event, index)"
       >
         <Card
           :card="card"
           :isSelected="selectedCards.has(card.id)"
           :size="isHuman ? 'large' : 'small'"
-          @click="toggleSelect(card)"
         />
       </div>
     </div>
