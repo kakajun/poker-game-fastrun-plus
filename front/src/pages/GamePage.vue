@@ -1,15 +1,23 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { useGameStore } from '../store/game';
 import Hand from '../components/Hand.vue';
 import Card from '../components/Card.vue';
 import type { Card as CardType } from '../types';
 import { canBeat, analyzeHand, HandType } from '../lib/rules';
+import { duplicateOffsets } from '../lib/utils';
 
 const route = useRoute();
 const gameStore = useGameStore();
 const showThinking = ref(true);
+
+// 出牌区里同点数的牌同样上下交错显示
+const playedOffsets = computed(() => ({
+  0: duplicateOffsets(gameStore.lastPlayedCardsByPlayer[0] ?? [], 12),
+  1: duplicateOffsets(gameStore.lastPlayedCardsByPlayer[1] ?? [], 12),
+  2: duplicateOffsets(gameStore.lastPlayedCardsByPlayer[2] ?? [], 12),
+}));
 
 onMounted(() => {
   const modelName = route.query.model as string | undefined;
@@ -106,7 +114,7 @@ const handlePass = () => {
           <div
             v-for="(card, index) in gameStore.lastPlayedCardsByPlayer[1]"
             :key="card.id"
-            :style="{ marginLeft: index === 0 ? '0' : '-72px', zIndex: index }"
+            :style="{ marginLeft: index === 0 ? '0' : '-72px', transform: `translateY(${playedOffsets[1][index] ?? 0}px)`, zIndex: index }"
           >
             <Card :card="card" size="normal" />
           </div>
@@ -138,7 +146,7 @@ const handlePass = () => {
           <div
             v-for="(card, index) in gameStore.lastPlayedCardsByPlayer[2]"
             :key="card.id"
-            :style="{ marginLeft: index === 0 ? '0' : '-72px', zIndex: index }"
+            :style="{ marginLeft: index === 0 ? '0' : '-72px', transform: `translateY(${playedOffsets[2][index] ?? 0}px)`, zIndex: index }"
           >
             <Card :card="card" size="normal" />
           </div>
@@ -153,7 +161,7 @@ const handlePass = () => {
           <div
             v-for="(card, index) in gameStore.lastPlayedCardsByPlayer[0]"
             :key="card.id"
-            :style="{ marginLeft: index === 0 ? '0' : '-30px', zIndex: index }"
+            :style="{ marginLeft: index === 0 ? '0' : '-30px', transform: `translateY(${playedOffsets[0][index] ?? 0}px)`, zIndex: index }"
           >
             <Card :card="card" size="normal" />
           </div>

@@ -3,6 +3,7 @@
 import { ref, computed } from 'vue';
 import type { Card as CardType } from '../types';
 import Card from './Card.vue';
+import { duplicateOffsets } from '../lib/utils';
 
 const props = defineProps<{
   cards: CardType[];
@@ -22,6 +23,9 @@ const sortedCards = computed(() => {
   if (!props.cards) return [];
   return props.cards;
 });
+
+// 同点数的牌上下交错，避免重复牌完全叠在一起看不出数量
+const verticalOffsets = computed(() => duplicateOffsets(sortedCards.value, 18));
 
 const toggleSelect = (card: CardType) => {
   if (!props.isHuman) return;
@@ -89,6 +93,7 @@ const canPlay = computed(() => {
         class="transition-all duration-300"
         :style="{
           marginLeft: index === 0 ? '0' : '-145px', // More compact overlap for larger cards
+          transform: `translateY(${verticalOffsets[index]}px)`,
           zIndex: index
         }"
       >
