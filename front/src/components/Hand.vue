@@ -3,7 +3,8 @@
 import { ref, computed, onBeforeUnmount } from 'vue';
 import type { Card as CardType } from '../types';
 import Card from './Card.vue';
-import { duplicateOffsets } from '../lib/utils';
+import { stackGroups, slotCount } from '../lib/utils';
+import { useStage } from '../composables/useStage';
 
 const props = defineProps<{
   cards: CardType[];
@@ -24,8 +25,65 @@ const sortedCards = computed(() => {
   return props.cards;
 });
 
-// 同点数的牌上下交错，避免重复牌完全叠在一起看不出数量
-const verticalOffsets = computed(() => duplicateOffsets(sortedCards.value, 18));
+// 同点数的牌归为一组：共用一列，纵向叠起来（4 张 8 就是一列四张）
+const stacks = computed(() => stackGroups(sortedCards.value));
+
+// 手机横屏（舞台矮）时收窄间距与按钮
+const { stage, compact } = useStage();
+
+// 牌高与 style.css 里 --card-h-large 保持一致（横屏 0.42 × 舞台高度，桌面 256px）。
+const CARD_ASPECT = 116 / 159;
+const cardHeight = computed(() => (compact.value ? stage.h * 0.42 : 256));
+const cardWidth = computed(() => cardHeight.value * CARD_ASPECT);
+
+// 同点数叠放的纵向步长：露出每张牌的顶边，够看清点数和花色
+// 只要把左上角的点数与花色露全即可，不必露出整张牌
+const dupStep = computed(() => cardHeight.value * (compact.value ? 0.24 : 0.22));
+
+// 手牌横向重叠：按「列数」（不同点数的个数）和可用宽度算，尽量铺满又不溢出。
+const overlapOffset = computed(() => {
+  const n = slotCount(sortedCards.value);
+  if (n <= 1) return 0;
+
+  const available = (stage.w || 1280) - (compact.value ? 40 : 64);
+  const maxStep = cardWidth.value * (compact.value ? 0.4 : 0.294);
+  const fitStep = (available - cardWidth.value) / (n - 1);
+  const step = Math.max(Math.min(fitStep, maxStep), cardWidth.value * 0.16);
+
+  return step - cardWidth.value; // 负数，作为 marginLeft
+});
+
+// 按「列」布局：同点数的牌共用一个列号，落在同一个横坐标上纵向叠起来。
+// 这里顺序算出每张牌的目标 x，再换算成相对前一张的 marginLeft，
+// 这样即便后端没把同点数的牌排在一起，也照样对齐。
+const cardStyles = computed(() => {
+  const list = sortedCards.value;
+  const width = cardWidth.value;
+  const step = width + overlapOffset.value; // 每张牌横向推进量
+
+  const slotOfRank = new Map<number, number>();
+  let nextSlot = 0;
+  const slots = list.map((card) => {
+    if (!slotOfRank.has(card.rank)) slotOfRank.set(card.rank, nextSlot++);
+    return slotOfRank.get(card.rank)!;
+  });
+
+  let prevX = 0;
+
+  return list.map((_, index) => {
+    const x = slots[index] * step;
+    const marginLeft = index === 0 ? 0 : x - (prevX + width);
+    prevX = x;
+
+    const stack = stacks.value[index];
+    return {
+      marginLeft: `${marginLeft}px`,
+      marginBottom: `${(stack?.lift ?? 0) * dupStep.value}px`,
+      // 层序按列走：右边的列压住左边的列，同列内后一张压住前一张
+      zIndex: slots[index] * 10 + (stack?.layer ?? 0),
+    };
+  });
+});
 
 // 按住一张牌滑到另一张，连续的一段牌跟着起点切换选中状态；
 // 从已选中的牌开始滑就是取消这一段，从未选中的牌开始滑就是选中这一段。单击仍可点选/取消。
@@ -135,12 +193,13 @@ const canPlay = computed(() => {
 </script>
 
 <template>
-  <div class="flex flex-col items-center gap-6 w-full">
+  <div class="flex flex-col items-center w-full" :class="compact ? 'gap-1' : 'gap-6'">
     <!-- Controls (Only for Human) -->
-    <div v-if="isHuman && isTurn" class="flex gap-4 z-50">
+    <div v-if="isHuman && isTurn" class="flex z-50" :class="compact ? 'gap-2' : 'gap-4'">
       <button
         @click="pass"
-        class="px-6 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-full font-bold shadow-lg transition-colors"
+        class="bg-gray-500 hover:bg-gray-600 text-white rounded-full font-bold shadow-lg transition-colors"
+        :class="compact ? 'px-4 py-1 text-sm' : 'px-6 py-2'"
       >
         Pass
       </button>
@@ -148,7 +207,8 @@ const canPlay = computed(() => {
       <button
         @click="cancelSelection"
         v-if="selectedCards.size > 0"
-        class="px-6 py-2 bg-red-500 hover:bg-red-600 text-white rounded-full font-bold shadow-lg transition-colors"
+        class="bg-red-500 hover:bg-red-600 text-white rounded-full font-bold shadow-lg transition-colors"
+        :class="compact ? 'px-4 py-1 text-sm' : 'px-6 py-2'"
       >
         Cancel
       </button>
@@ -156,31 +216,31 @@ const canPlay = computed(() => {
       <button
         @click="playSelected"
         :disabled="!canPlay"
-        class="px-6 py-2 bg-green-500 hover:bg-green-600 disabled:bg-gray-400 text-white rounded-full font-bold shadow-lg transition-colors disabled:cursor-not-allowed"
+        class="bg-green-500 hover:bg-green-600 disabled:bg-gray-400 text-white rounded-full font-bold shadow-lg transition-colors disabled:cursor-not-allowed"
+        :class="compact ? 'px-4 py-1 text-sm' : 'px-6 py-2'"
       >
         Play
       </button>
     </div>
 
     <!-- Cards Display (Standard Fan Layout) -->
-    <div class="flex justify-center items-end h-62 relative">
-      <div
-        v-for="(card, index) in sortedCards"
-        :key="card.id"
-        :data-card-index="index"
-        class="transition-all duration-300 touch-none select-none"
-        :style="{
-          marginLeft: index === 0 ? '0' : '-145px', // More compact overlap for larger cards
-          transform: `translateY(${verticalOffsets[index]}px)`,
-          zIndex: index
-        }"
-        @pointerdown="onPointerDown($event, index)"
-      >
-        <Card
-          :card="card"
-          :isSelected="selectedCards.has(card.id)"
-          :size="isHuman ? 'large' : 'small'"
-        />
+    <!-- 窄屏允许横向滚动，避免整手牌被挤出屏幕 -->
+    <div class="w-full overflow-x-auto overflow-y-hidden hand-strip">
+      <div class="flex items-end justify-center min-w-max" :class="compact ? 'px-2 pt-1 pb-1' : 'px-6 pt-8 pb-2'">
+        <div
+          v-for="(card, index) in sortedCards"
+          :key="card.id"
+          :data-card-index="index"
+          class="transition-all duration-300 touch-none select-none"
+          :style="cardStyles[index]"
+          @pointerdown="onPointerDown($event, index)"
+        >
+          <Card
+            :card="card"
+            :isSelected="selectedCards.has(card.id)"
+            :size="isHuman ? 'large' : 'small'"
+          />
+        </div>
       </div>
     </div>
   </div>

@@ -1,3 +1,9 @@
+<script setup lang="ts">
+import LandscapeFrame from './components/LandscapeFrame.vue';
+</script>
+
 <template>
-  <router-view />
+  <LandscapeFrame>
+    <router-view />
+  </LandscapeFrame>
 </template>

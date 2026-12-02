@@ -1,21 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Card } from '../types';
-import { cn } from '../lib/utils';
 import cardSprite from '../assets/cards-sprite.jpg';
 
 const props = defineProps<{
   card: Card;
   isSelected?: boolean;
-  size?: 'small' | 'normal' | 'large';
+  size?: 'small' | 'normal' | 'large' | 'played';
   isHidden?: boolean; // For opponent cards (back of card)
 }>();
 
-const sizeClasses = computed(() => {
+// 牌高由 CSS 变量控制（横屏时按舞台高度缩放），宽度由雪碧图比例自动推出
+const sizeHeight = computed(() => {
   switch (props.size) {
-    case 'small': return 'h-24';
-    case 'large': return 'h-64';
-    default: return 'h-36'; // normal
+    case 'small': return 'var(--card-h-small)';
+    case 'played': return 'var(--card-h-played)';
+    case 'large': return 'var(--card-h-large)';
+    default: return 'var(--card-h-normal)'; // normal
   }
 });
 
@@ -31,6 +32,9 @@ const CELL_WIDTH = 116;
 const CELL_HEIGHT = 159;
 const STEP_X = 118;
 const STEP_Y = 161;
+// 雪碧图最外圈有 2px 留白，格子实际从 (2,2) 开始
+const PAD_X = 2;
+const PAD_Y = 2;
 const BACK_CELL = 5;
 
 // 每个点数对应的四张牌在雪碧图中的格子编号，顺序对应后端 id % 4（♠ / ♥ / ♣ / ♦）。
@@ -67,8 +71,9 @@ const spriteStyle = computed(() => {
   const row = Math.floor(index / 13);
 
   // 背景放大到「整张图 / 单格」的倍数，再按百分比定位到对应格子。
-  const posX = (col * STEP_X) / (SPRITE_WIDTH - CELL_WIDTH) * 100;
-  const posY = (row * STEP_Y) / (SPRITE_HEIGHT - CELL_HEIGHT) * 100;
+  // 注意要算上雪碧图的 2px 外边距，否则会带出相邻行的内容。
+  const posX = (PAD_X + col * STEP_X) / (SPRITE_WIDTH - CELL_WIDTH) * 100;
+  const posY = (PAD_Y + row * STEP_Y) / (SPRITE_HEIGHT - CELL_HEIGHT) * 100;
 
   return {
     backgroundImage: `url("${cardSprite}")`,
@@ -87,11 +92,8 @@ const handleClick = () => {
 <template>
   <div
     class="relative transition-transform duration-200 select-none cursor-pointer hover:-translate-y-2"
-    :class="cn(
-      isSelected ? '-translate-y-6' : '',
-      sizeClasses
-    )"
-    :style="{ aspectRatio: `${CELL_WIDTH} / ${CELL_HEIGHT}` }"
+    :class="isSelected ? '-translate-y-6' : ''"
+    :style="{ height: sizeHeight, aspectRatio: `${CELL_WIDTH} / ${CELL_HEIGHT}` }"
     @click="handleClick"
   >
     <div

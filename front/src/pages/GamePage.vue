@@ -6,18 +6,59 @@ import Hand from '../components/Hand.vue';
 import Card from '../components/Card.vue';
 import type { Card as CardType } from '../types';
 import { canBeat, analyzeHand, HandType } from '../lib/rules';
-import { duplicateOffsets } from '../lib/utils';
+import { stackGroups } from '../lib/utils';
+import { useStage } from '../composables/useStage';
 
 const route = useRoute();
 const gameStore = useGameStore();
-const showThinking = ref(true);
+const { compact } = useStage();
+const showThinking = ref(!compact.value);
 
-// 出牌区里同点数的牌同样上下交错显示
-const playedOffsets = computed(() => ({
-  0: duplicateOffsets(gameStore.lastPlayedCardsByPlayer[0] ?? [], 12),
-  1: duplicateOffsets(gameStore.lastPlayedCardsByPlayer[1] ?? [], 12),
-  2: duplicateOffsets(gameStore.lastPlayedCardsByPlayer[2] ?? [], 12),
-}));
+// 出牌区：同点数的牌共用一列、纵向叠起来，其余照常横向错开
+const CARD_ASPECT = 116 / 159;
+
+const playedLayout = computed(() => {
+  // 出牌区统一用更小一号的牌（等比缩小）：4 张同点数叠起来也不会太高
+  const cardVar = 'var(--card-h-played)';
+
+  const build = (cards: CardType[] | null | undefined, overlapFactor: number) => {
+    if (!cards) return [];
+    const stacks = stackGroups(cards);
+    // 下面的系数都以「牌高」为单位（区间变量是牌高），每列推进量 = 牌宽 - 重叠量
+    const advance = CARD_ASPECT - overlapFactor;
+
+    // 同点数共用一个列号
+    const slotOfRank = new Map<number, number>();
+    let nextSlot = 0;
+    const slots = cards.map((card) => {
+      if (!slotOfRank.has(card.rank)) slotOfRank.set(card.rank, nextSlot++);
+      return slotOfRank.get(card.rank)!;
+    });
+
+    return cards.map((_, index) => {
+      const stack = stacks[index];
+      // 相对前一张的 marginLeft：跨了几列就推进几格，同一列则退掉整整一张牌宽
+      const factor =
+        index === 0 ? 0 : (slots[index] - slots[index - 1]) * advance - CARD_ASPECT;
+
+      return {
+        marginLeft: index === 0 ? '0px' : `calc(${cardVar} * ${factor})`,
+        transform:
+          stack.lift === 0
+            ? 'none'
+            : `translateY(calc(var(--card-step-played) * ${-stack.lift}))`,
+        // 层序按列走，避免同点数的牌盖住右边的列
+        zIndex: slots[index] * 10 + stack.layer,
+      };
+    });
+  };
+
+  return {
+    0: build(gameStore.lastPlayedCardsByPlayer[0], 0.21),
+    1: build(gameStore.lastPlayedCardsByPlayer[1], 0.39),
+    2: build(gameStore.lastPlayedCardsByPlayer[2], 0.39),
+  };
+});
 
 onMounted(() => {
   const modelName = route.query.model as string | undefined;
@@ -38,12 +79,16 @@ const handlePass = () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-green-800 flex flex-col justify-between p-4 overflow-hidden relative">
+  <div
+    class="bg-green-800 flex flex-col justify-between overflow-hidden relative"
+    :class="compact ? 'px-2 py-1' : 'p-4'"
+    :style="{ height: 'var(--app-h, 100dvh)' }"
+  >
     <!-- AI Thinking Side Panel -->
     <div 
       v-if="gameStore.thinking"
-      class="fixed right-4 top-24 w-80 bg-black/60 backdrop-blur-md text-white rounded-xl shadow-2xl border border-white/20 z-40 transition-all duration-300"
-      :class="showThinking ? 'translate-x-0' : 'translate-x-72'"
+      class="fixed right-4 top-24 bg-black/60 backdrop-blur-md text-white rounded-xl shadow-2xl border border-white/20 z-40 transition-all duration-300"
+      :class="[showThinking ? 'translate-x-0' : 'translate-x-72', compact ? 'w-64' : 'w-80']"
     >
       <div class="p-4 flex justify-between items-center border-b border-white/10">
         <h3 class="font-bold flex items-center gap-2">
@@ -85,91 +130,118 @@ const handlePass = () => {
       </div>
     </div>
     <!-- Top Area: Opponents -->
-    <div class="flex justify-between items-start px-8 pt-16 relative">
+    <div class="flex justify-between items-start relative" :class="compact ? 'px-1 pt-1' : 'px-8 pt-16'">
       <!-- Auto-play Toggle Button -->
       <button
         @click="gameStore.toggleAutoPlay()"
-        class="absolute -top-2 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full font-bold transition-all shadow-lg z-10"
-        :class="gameStore.isAutoPlay ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-blue-500 text-white hover:bg-blue-600'"
+        class="absolute left-1/2 -translate-x-1/2 rounded-full font-bold transition-all shadow-lg z-10 whitespace-nowrap"
+        :class="[compact ? 'px-3 py-1 text-xs top-0' : 'px-4 py-2 -top-2', gameStore.isAutoPlay ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-blue-500 text-white hover:bg-blue-600']"
       >
         {{ gameStore.isAutoPlay ? '取消托管 (Active)' : '开启托管 (Auto-play)' }}
       </button>
 
       <!-- Opponent 1 (Left) -->
       <div class="flex flex-col items-center relative">
-        <div class="w-16 h-16 bg-gray-300 rounded-full mb-2 flex items-center justify-center text-xl font-bold">
+        <div
+          class="bg-gray-300 rounded-full flex items-center justify-center font-bold"
+          :class="compact ? 'w-9 h-9 text-xs mb-0.5' : 'w-16 h-16 text-xl mb-2'"
+        >
           Bot 1
         </div>
-        <div class="bg-black/30 text-white px-3 py-1 rounded-full mb-2">
+        <div
+          class="bg-black/30 text-white rounded-full"
+          :class="compact ? 'text-[10px] leading-4 px-2 mb-0.5' : 'px-3 py-1 mb-2'"
+        >
           {{ gameStore.opponent1?.cardsCount || 0 }} cards
         </div>
         <!-- Simplified hand view for opponent -->
-        <div class="flex -space-x-12 transform scale-75">
+        <div v-if="!compact" class="flex -space-x-12 transform scale-75">
              <div v-for="i in gameStore.opponent1?.cardsCount || 0" :key="i" class="w-16 h-24 bg-blue-700 border border-white rounded shadow-md"></div>
         </div>
-        <div v-if="gameStore.opponent1?.isTurn" class="mt-2 text-yellow-300 font-bold animate-pulse">Thinking...</div>
+        <div v-if="gameStore.opponent1?.isTurn" class="text-yellow-300 font-bold animate-pulse" :class="compact ? 'text-xs mt-0.5' : 'mt-2'">Thinking...</div>
 
         <!-- Opponent 1's Played Cards Area -->
-        <div v-if="gameStore.lastPlayedCardsByPlayer[1]" class="absolute top-60 -right-56 flex justify-center">
+        <div
+          v-if="gameStore.lastPlayedCardsByPlayer[1]"
+          class="absolute flex justify-center"
+          :class="compact ? 'top-14 left-10' : 'top-60 -right-56'"
+        >
           <div
             v-for="(card, index) in gameStore.lastPlayedCardsByPlayer[1]"
             :key="card.id"
-            :style="{ marginLeft: index === 0 ? '0' : '-72px', transform: `translateY(${playedOffsets[1][index] ?? 0}px)`, zIndex: index }"
+            :style="playedLayout[1][index]"
           >
-            <Card :card="card" size="normal" />
+            <Card :card="card" size="played" />
           </div>
         </div>
       </div>
 
       <!-- Center Area -->
-      <div class="flex flex-col items-center justify-center mt-24">
-         <div v-if="gameStore.lastPlayedCards.length === 0" class="text-white/50 text-xl font-bold border-2 border-white/20 p-4 rounded-lg">
+      <div class="flex flex-col items-center justify-center" :class="compact ? 'mt-6' : 'mt-24'">
+         <div v-if="gameStore.lastPlayedCards.length === 0" class="text-white/50 font-bold border-2 border-white/20 rounded-lg" :class="compact ? 'text-xs p-2' : 'text-xl p-4'">
             Waiting for play...
          </div>
       </div>
 
       <!-- Opponent 2 (Right) -->
       <div class="flex flex-col items-center relative">
-        <div class="w-20 h-20 bg-gray-300 rounded-full mb-2 flex items-center justify-center text-xl font-bold">
+        <div
+          class="bg-gray-300 rounded-full flex items-center justify-center font-bold"
+          :class="compact ? 'w-9 h-9 text-xs mb-0.5' : 'w-20 h-20 text-xl mb-2'"
+        >
           Bot 2
         </div>
-        <div class="bg-black/30 text-white px-3 py-1 rounded-full mb-2">
+        <div
+          class="bg-black/30 text-white rounded-full"
+          :class="compact ? 'text-[10px] leading-4 px-2 mb-0.5' : 'px-3 py-1 mb-2'"
+        >
           {{ gameStore.opponent2?.cardsCount || 0 }} cards
         </div>
-        <div class="flex -space-x-12 transform scale-75">
+        <div v-if="!compact" class="flex -space-x-12 transform scale-75">
              <div v-for="i in gameStore.opponent2?.cardsCount || 0" :key="i" class="w-16 h-24 bg-blue-700 border border-white rounded shadow-md"></div>
         </div>
-        <div v-if="gameStore.opponent2?.isTurn" class="mt-2 text-yellow-300 font-bold animate-pulse">Thinking...</div>
+        <div v-if="gameStore.opponent2?.isTurn" class="text-yellow-300 font-bold animate-pulse" :class="compact ? 'text-xs mt-0.5' : 'mt-2'">Thinking...</div>
 
         <!-- Opponent 2's Played Cards Area -->
-        <div v-if="gameStore.lastPlayedCardsByPlayer[2]" class="absolute top-60 -left-20 flex justify-center">
+        <div
+          v-if="gameStore.lastPlayedCardsByPlayer[2]"
+          class="absolute flex justify-center"
+          :class="compact ? 'top-14 right-10' : 'top-60 -left-20'"
+        >
           <div
             v-for="(card, index) in gameStore.lastPlayedCardsByPlayer[2]"
             :key="card.id"
-            :style="{ marginLeft: index === 0 ? '0' : '-72px', transform: `translateY(${playedOffsets[2][index] ?? 0}px)`, zIndex: index }"
+            :style="playedLayout[2][index]"
           >
-            <Card :card="card" size="normal" />
+            <Card :card="card" size="played" />
           </div>
         </div>
       </div>
     </div>
 
     <!-- Bottom Area: Player -->
-    <div class="flex flex-col items-center pb-8 relative min-h-[400px]">
+    <!-- 手机横屏：把出牌区抬起，避开底部手牌 -->
+    <div
+      class="flex flex-col items-center relative"
+      :class="compact ? 'flex-1 justify-center pb-[calc(var(--card-h-large)+96px)]' : 'pb-8 min-h-[400px]'"
+    >
        <!-- Player's Played Cards Area -->
-       <div v-if="gameStore.lastPlayedCardsByPlayer[0]" class="-mt-40 flex justify-center">
+       <div v-if="gameStore.lastPlayedCardsByPlayer[0]" class="flex justify-center" :class="compact ? 'mt-0' : '-mt-80'">
           <div
             v-for="(card, index) in gameStore.lastPlayedCardsByPlayer[0]"
             :key="card.id"
-            :style="{ marginLeft: index === 0 ? '0' : '-30px', transform: `translateY(${playedOffsets[0][index] ?? 0}px)`, zIndex: index }"
+            :style="playedLayout[0][index]"
           >
-            <Card :card="card" size="normal" />
+            <Card :card="card" size="played" />
           </div>
        </div>
 
        <!-- Absolute Positioned Hand and Indicator -->
-       <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-full flex flex-col items-center pb-4">
-          <div v-if="gameStore.humanPlayer?.isTurn" class="mb-6 text-yellow-300 text-2xl font-bold animate-bounce whitespace-nowrap z-20">
+       <!-- z-30：手牌容器有 transform（会新建层叠上下文），必须显式提层，
+            否则出牌区的牌会盖住 Play/Pass 按钮 -->
+       <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-full flex flex-col items-center z-30" :class="compact ? 'pb-0' : 'pb-4'">
+          <!-- 紧凑模式不出这行：按钮出现即代表轮到你，省下的高度留给出牌区 -->
+          <div v-if="gameStore.humanPlayer?.isTurn && !compact" class="text-yellow-300 font-bold animate-bounce whitespace-nowrap z-20" :class="compact ? 'mb-0.5 text-sm' : 'mb-6 text-2xl'">
              Your Turn!
           </div>
           <Hand
@@ -185,14 +257,15 @@ const handlePass = () => {
 
     <!-- Settlement Overlay -->
     <div v-if="gameStore.status === 'settlement'" class="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
-        <div class="bg-white p-8 rounded-xl shadow-2xl text-center">
-            <h2 class="text-4xl font-bold mb-4" :class="gameStore.winnerId === 'human' ? 'text-green-600' : 'text-red-600'">
+        <div class="bg-white rounded-xl shadow-2xl text-center" :class="compact ? 'p-4' : 'p-8'">
+            <h2 class="font-bold" :class="[compact ? 'text-2xl mb-2' : 'text-4xl mb-4', gameStore.winnerId === 'human' ? 'text-green-600' : 'text-red-600']">
                 {{ gameStore.winnerId === 'human' ? 'You Win!' : 'Game Over' }}
             </h2>
-            <p class="text-xl mb-6">Winner: {{ gameStore.players.find(p => p.id === gameStore.winnerId)?.name }}</p>
+            <p class="mb-6" :class="compact ? 'text-base mb-3' : 'text-xl'">Winner: {{ gameStore.players.find(p => p.id === gameStore.winnerId)?.name }}</p>
             <button
                 @click="gameStore.initGame()"
-                class="px-8 py-3 bg-blue-600 text-white rounded-full font-bold hover:bg-blue-700 transition"
+                class="bg-blue-600 text-white rounded-full font-bold hover:bg-blue-700 transition"
+                :class="compact ? 'px-6 py-2' : 'px-8 py-3'"
             >
                 Play Again
             </button>

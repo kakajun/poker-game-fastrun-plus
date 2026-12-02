@@ -13,5 +13,65 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+
+  /* 牌面高度（宽度由雪碧图比例推出），旋转横屏时按舞台高度缩放 */
+  --card-h-small: 96px;
+  --card-h-normal: 144px;
+  --card-h-large: 256px;
+  /* 待打出区（桌面上已出的牌）比普通牌小一号，避免 4 张同点数叠起来过高 */
+  --card-h-played: 120px;
+  --card-step-played: 15px;
 }
 
+html,
+body {
+  margin: 0;
+  background: #166534;
+}
+
+/*
+ * 手机竖屏 → 横屏显示。
+ * 外层固定铺满物理视口，内层按横屏尺寸建舞台再顺时针转 90°。
+ */
+.stage-root--rotated {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #14532d;
+  overscroll-behavior: none;
+}
+
+.stage-box--rotated {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-origin: center center;
+  transform: translate(-50%, -50%) rotate(90deg);
+  overflow: hidden;
+}
+
+/* 手牌横向条：需要时能滑，但不显示滚动条 */
+.hand-strip {
+  scrollbar-width: none;
+}
+
+.hand-strip::-webkit-scrollbar {
+  display: none;
+}
+
+/* 旋转状态下整页不滚动，避免手势带动页面位移 */
+.landscape-forced,
+.landscape-forced body {
+  overflow: hidden;
+  height: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 舞台高度偏矮（手机横屏 / 竖屏旋转后）时整体压缩牌面 */
+.stage-compact {
+  --card-h-small: calc(var(--app-h) * 0.17);
+  --card-h-normal: calc(var(--app-h) * 0.26);
+  --card-h-large: calc(var(--app-h) * 0.42);
+  --card-h-played: calc(var(--app-h) * 0.135);
+  --card-step-played: calc(var(--app-h) * 0.024);
+}

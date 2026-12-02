@@ -2,10 +2,12 @@
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { gameApi } from '../api/game';
+import { useStage } from '../composables/useStage';
 
 const router = useRouter();
 const models = ref<string[]>([]);
 const selectedModel = ref<string>('');
+const { compact } = useStage();
 
 onMounted(async () => {
   try {
@@ -24,13 +26,20 @@ const startGame = () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gradient-to-br from-green-800 to-green-900 flex flex-col items-center justify-center text-white p-4">
-    <div class="text-center mb-12">
-      <h1 class="text-6xl font-bold mb-4 drop-shadow-lg">Run Fast Poker</h1>
-      <p class="text-xl opacity-80">3-Player Classic Card Game</p>
+  <div
+    class="bg-gradient-to-br from-green-800 to-green-900 flex items-center justify-center text-white overflow-hidden"
+    :class="compact ? 'flex-row gap-8 p-6' : 'flex-col p-4'"
+    :style="{ height: 'var(--app-h, 100dvh)' }"
+  >
+    <div class="text-center" :class="compact ? 'mb-0' : 'mb-12'">
+      <h1 class="font-bold drop-shadow-lg" :class="compact ? 'text-5xl mb-2' : 'text-6xl mb-4'">Run Fast Poker</h1>
+      <p class="opacity-80" :class="compact ? 'text-base' : 'text-xl'">3-Player Classic Card Game</p>
     </div>
 
-    <div class="bg-white/10 backdrop-blur-md p-8 rounded-2xl shadow-xl border border-white/20 max-w-md w-full">
+    <div
+      class="bg-white/10 backdrop-blur-md rounded-2xl shadow-xl border border-white/20 w-full"
+      :class="compact ? 'p-6 max-w-sm' : 'p-8 max-w-md'"
+    >
       <div class="space-y-4">
 
         <div v-if="models.length > 0">
@@ -47,7 +56,7 @@ const startGame = () => {
           Start Game
         </button>
 
-        <div class="text-center text-sm opacity-60 mt-4">
+        <div v-if="!compact" class="text-center text-sm opacity-60 mt-4">
           <p>Stage 1: Core Engine Demo</p>
           <p>Play against simple bots locally.</p>
         </div>
