@@ -34,12 +34,22 @@ docker run -d -p 9551:80 --restart unless-stopped --name poker-fastrun poker-fas
 
 ### 方式 B：从源码构建镜像
 
-```bash
-# 国内网络：用 daocloud 镜像源
-docker build --build-arg BASE_PREFIX=docker.m.daocloud.io/library/ -t poker-fastrun:latest .
+一体化镜像：前端构建、后端、nginx 三层打进同一个镜像，一个容器对外只开 80。
 
-# GitHub Actions / 海外网络：默认走 docker.io 官方镜像
+```bash
+# 在 WSL / Linux 里（Windows 也可用 scripts\build-image.cmd 转进去）
+./scripts/build-image.sh                 # tag 用 git 短哈希，同时打 :latest
+./scripts/build-image.sh -t v1.2.0       # 指定 tag
+./scripts/build-image.sh -p docker.m.daocloud.io/library/   # 走国内基础镜像源
+./scripts/build-image.sh --save          # 顺带导出 tar.gz，便于 scp 到服务器
+./scripts/build-image.sh --run           # 构建完直接替换同名容器并做健康检查
+```
+
+脚本等价于下面这条命令，CI 里也可以直接这么调：
+
+```bash
 docker build -t poker-fastrun:latest .
+# 国内网络加：--build-arg BASE_PREFIX=docker.m.daocloud.io/library/
 ```
 
 多阶段构建：前端 `vite build` → `dist/`，运行时 Python 3.11-slim + nginx，nginx 托管静态页并把 `/api/` 反代到本地 uvicorn（8000）。history 路由刷新由 `try_files ... /index.html` 兜住。

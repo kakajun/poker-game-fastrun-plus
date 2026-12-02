@@ -6,9 +6,12 @@ ARG BASE_PREFIX=
 FROM ${BASE_PREFIX}node:26-bookworm-slim AS frontend
 WORKDIR /build
 
+# npm 源：国内网络可传 --build-arg NPM_REGISTRY=https://registry.npmmirror.com
+ARG NPM_REGISTRY=https://registry.npmjs.org
+
 # 先只拷 package.json，让依赖层可缓存
 COPY front/package.json ./
-RUN npm install --no-audit --no-fund --loglevel=error
+RUN npm install --registry="$NPM_REGISTRY" --no-audit --no-fund --loglevel=error
 
 COPY front/ ./
 # 直接走 vite，跳过 vue-tsc 类型检查（类型错误不该阻断出镜像）

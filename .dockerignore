@@ -7,11 +7,13 @@ front/dist
 **/*.pyo
 **/*.pyd
 
-# 版本控制 / 编辑器
+# 版本控制 / 编辑器 / 本地工具目录
 .git
 .github
 .vscode
 .trae
+.codebuddy
+.workbuddy
 
 # 测试与文档
 tests
