@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Card } from '../types';
-import cardSprite from '../assets/cards-sprite.jpg';
+import cardSprite from '../assets/cards-sprite.webp';
 
 const props = defineProps<{
   card: Card;
@@ -36,12 +36,8 @@ const STEP_Y = 161;
 const PAD_X = 2;
 const PAD_Y = 2;
 const BACK_CELL = 5;
-// 雪碧图每张牌自带圆角，圆角外侧那圈是图的白色底，直接贴上去四角会有白点。
-// 四角的白块落在格子左上 [0,3]² 这一小块（圆弧在 (3,3) 处相切），
-// 所以四周各裁 4px 就够，既能切掉白边又几乎不碰牌面内容。
-const TRIM = 3;
-const SCALE_X = CELL_WIDTH / (CELL_WIDTH - TRIM * 2);
-const SCALE_Y = CELL_HEIGHT / (CELL_HEIGHT - TRIM * 2);
+// 雪碧图已抠成透明底（scripts/make-sprite-alpha.py）：牌外的白底变透明，
+// 牌自带圆角直接贴到桌布上，不会再漏白角，也不需要裁边或 CSS 圆角遮罩。
 
 // 每个点数对应的四张牌在雪碧图中的格子编号，顺序对应后端 id % 4（♠ / ♥ / ♣ / ♦）。
 // 后端只有点数概念，同一数值的 4 个 ID 用不同花色区分显示。
@@ -97,25 +93,17 @@ const handleClick = () => {
 
 <template>
   <div
-    class="relative overflow-hidden transition-transform duration-200 select-none cursor-pointer hover:-translate-y-2"
+    class="relative transition-transform duration-200 select-none cursor-pointer hover:-translate-y-2"
     :class="isSelected ? '-translate-y-6' : ''"
     :style="{ height: sizeHeight, aspectRatio: `${CELL_WIDTH} / ${CELL_HEIGHT}` }"
     @click="handleClick"
   >
     <div
-      class="absolute bg-no-repeat"
-      :style="{
-        ...spriteStyle,
-        width: `${SCALE_X * 100}%`,
-        height: `${SCALE_Y * 100}%`,
-        left: `${-(SCALE_X - 1) * 50}%`,
-        top: `${-(SCALE_Y - 1) * 50}%`,
-      }"
+      class="w-full h-full bg-no-repeat"
+      :style="spriteStyle"
       role="img"
       :aria-label="isHidden ? 'Card back' : `Card ${card.rank}`"
       draggable="false"
     />
-    <!-- 裁边时连雪碧图自带的描边一起裁掉了，这里补一圈细边，叠牌时能分清每张 -->
-    <div class="absolute inset-0 pointer-events-none rounded-[1px]" :style="{ boxShadow: 'inset 0 0 0 1px rgba(15, 23, 42, 0.45)' }" />
   </div>
 </template>
