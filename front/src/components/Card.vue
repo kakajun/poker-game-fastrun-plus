@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Rank } from '../types';
 import type { Card } from '../types';
 import { cn } from '../lib/utils';
+import cardSprite from '../assets/cards-sprite.jpg';
 
 const props = defineProps<{
   card: Card;
@@ -13,9 +13,9 @@ const props = defineProps<{
 
 const sizeClasses = computed(() => {
   switch (props.size) {
-    case 'small': return 'w-16 h-24';
-    case 'large': return 'w-44 h-64';
-    default: return 'w-24 h-36'; // normal
+    case 'small': return 'h-24';
+    case 'large': return 'h-64';
+    default: return 'h-36'; // normal
   }
 });
 
@@ -23,33 +23,59 @@ const emit = defineEmits<{
   (e: 'click'): void;
 }>();
 
-// Map card to image file index based on the specific image resources:
-// 1-4.png: Ace (Rank 14)
-// 5-8.png: 2 (Rank 15)
-// 9-12.png: 3 (Rank 3)
-// ...
-// 49-52.png: King (Rank 13)
-const imageIndex = computed(() => {
-  // 直接从后端传来的原始 ID 进行转换
-  const id = parseInt(props.card.id);
+// 雪碧图为 13 列 × 5 行，格子编号从左上角 1 开始。
+// 单格 116×159 px，横向步长 118 px、纵向步长 161 px（含 2 px 间隔）。
+const SPRITE_WIDTH = 1550;
+const SPRITE_HEIGHT = 809;
+const CELL_WIDTH = 116;
+const CELL_HEIGHT = 159;
+const STEP_X = 118;
+const STEP_Y = 161;
+const BACK_CELL = 5;
 
-  if (id < 44) {
-    // Ranks 3-13: 后端 ID 0-43 -> 图片 9-52
-    return id + 9;
-  } else if (id < 48) {
-    // Rank A: 后端 ID 44-47 -> 图片 1-4
-    return (id - 44) + 1;
-  } else {
-    // Rank 2: 后端 ID 48-51 -> 图片 5-8
-    return (id - 48) + 5;
-  }
+// 每个点数对应的四张牌在雪碧图中的格子编号，顺序对应后端 id % 4（♠ / ♥ / ♣ / ♦）。
+// 后端只有点数概念，同一数值的 4 个 ID 用不同花色区分显示。
+const CELL_BY_RANK: Record<number, readonly [number, number, number, number]> = {
+  3:  [19, 34, 48, 33],
+  4:  [18, 32, 47, 22],
+  5:  [17, 31, 46, 11],
+  6:  [16, 30, 45, 4],
+  7:  [15, 29, 43, 3],
+  8:  [14, 28, 42, 2],
+  9:  [13, 27, 41, 1],
+  10: [12, 26, 40, 54],
+  11: [10, 25, 39, 53],
+  12: [9, 24, 38, 52],
+  13: [8, 23, 37, 51],
+  14: [21, 36, 50, 55],
+  15: [20, 35, 49, 44],
+};
+
+const cell = computed(() => {
+  if (props.isHidden) return BACK_CELL;
+
+  const id = Number(props.card.id);
+  // 后端 ID = (点数序号) * 4 + 同点数序号；点数序号 0 对应 3。
+  const rank = Math.floor(id / 4) + 3;
+  const variant = ((id % 4) + 4) % 4;
+  return CELL_BY_RANK[rank]?.[variant] ?? CELL_BY_RANK[3][0];
 });
 
-const imageSrc = computed(() => {
-  // Use new URL to resolve asset path
-  return new URL(`../assets/porerImg/${imageIndex.value}.png`, import.meta.url).href;
-});
+const spriteStyle = computed(() => {
+  const index = cell.value - 1;
+  const col = index % 13;
+  const row = Math.floor(index / 13);
 
+  // 背景放大到「整张图 / 单格」的倍数，再按百分比定位到对应格子。
+  const posX = (col * STEP_X) / (SPRITE_WIDTH - CELL_WIDTH) * 100;
+  const posY = (row * STEP_Y) / (SPRITE_HEIGHT - CELL_HEIGHT) * 100;
+
+  return {
+    backgroundImage: `url("${cardSprite}")`,
+    backgroundSize: `${SPRITE_WIDTH / CELL_WIDTH * 100}% ${SPRITE_HEIGHT / CELL_HEIGHT * 100}%`,
+    backgroundPosition: `${posX}% ${posY}%`,
+  };
+});
 
 const handleClick = () => {
   if (!props.isHidden) {
@@ -60,25 +86,20 @@ const handleClick = () => {
 
 <template>
   <div
-    class="relative transition-transform duration-200 select-none"
+    class="relative transition-transform duration-200 select-none cursor-pointer hover:-translate-y-2"
     :class="cn(
-      'cursor-pointer hover:-translate-y-2',
       isSelected ? '-translate-y-6' : '',
-      sizeClasses,
-      isHidden ? 'bg-blue-800 border-2 border-white rounded-lg' : ''
+      sizeClasses
     )"
+    :style="{ aspectRatio: `${CELL_WIDTH} / ${CELL_HEIGHT}` }"
     @click="handleClick"
   >
-    <img
-      v-if="!isHidden"
-      :src="imageSrc"
-      :alt="`Card ${card.rank}`"
-      class="w-full h-full object-contain drop-shadow-md"
+    <div
+      class="w-full h-full bg-no-repeat"
+      :style="spriteStyle"
+      role="img"
+      :aria-label="isHidden ? 'Card back' : `Card ${card.rank}`"
       draggable="false"
     />
-    <div v-else class="w-full h-full flex items-center justify-center text-white">
-       <!-- Card Back Pattern -->
-       <div class="w-full h-full bg-gradient-to-br from-blue-600 to-blue-900 rounded-lg border border-blue-400"></div>
-    </div>
   </div>
 </template>
