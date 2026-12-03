@@ -146,7 +146,8 @@ const handlePass = () => {
         </button>
       </div>
       
-      <div v-if="showThinking" class="p-4 max-h-[60vh] overflow-y-auto custom-scrollbar">
+      <!-- 面板高度必须收敛在 Bot 2 立绘下方，否则会盖住人物 -->
+      <div v-if="showThinking" class="p-4 max-h-[34vh] overflow-y-auto custom-scrollbar">
         <div class="mb-4">
           <div class="text-xs text-white/50 uppercase mb-1">Target Player</div>
           <div class="font-bold text-yellow-400">Player {{ gameStore.thinking.player_idx }}</div>
