@@ -14,13 +14,14 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  /* 牌面高度（宽度由雪碧图比例推出），旋转横屏时按舞台高度缩放 */
-  --card-h-small: 86px;
-  --card-h-normal: 130px;
-  --card-h-large: 230px;
+  /* 牌面高度（宽度由雪碧图比例推出），旋转横屏时按舞台高度缩放。
+     2026-12-03：整体再缩到原来的 2/3（原 86/130/230），视觉上不再压手牌区。 */
+  --card-h-small: 57px;
+  --card-h-normal: 87px;
+  --card-h-large: 153px;
   /* 待打出区（桌面上已出的牌）比普通牌小一号，避免 4 张同点数叠起来过高 */
-  --card-h-played: 108px;
-  --card-step-played: 13.5px;
+  --card-h-played: 72px;
+  --card-step-played: 9px;
 }
 
 html,
@@ -69,9 +70,9 @@ body {
 
 /* 舞台高度偏矮（手机横屏 / 竖屏旋转后）时整体压缩牌面 */
 .stage-compact {
-  --card-h-small: calc(var(--app-h) * 0.153);
-  --card-h-normal: calc(var(--app-h) * 0.234);
-  --card-h-large: calc(var(--app-h) * 0.378);
-  --card-h-played: calc(var(--app-h) * 0.1215);
-  --card-step-played: calc(var(--app-h) * 0.0216);
+  --card-h-small: calc(var(--app-h) * 0.102);
+  --card-h-normal: calc(var(--app-h) * 0.156);
+  --card-h-large: calc(var(--app-h) * 0.252);
+  --card-h-played: calc(var(--app-h) * 0.081);
+  --card-step-played: calc(var(--app-h) * 0.0144);
 }

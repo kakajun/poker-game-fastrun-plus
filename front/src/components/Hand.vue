@@ -45,10 +45,10 @@ const stacks = computed(() => stackGroups(sortedCards.value));
 // 手机横屏（舞台矮）时收窄间距与按钮
 const { stage, compact } = useStage();
 
-// 牌高必须与 style.css 的 --card-h-large 保持一致（桌面 230px，紧凑 0.378 × 舞台高），
+// 牌高必须与 style.css 的 --card-h-large 保持一致（桌面 153px，紧凑 0.252 × 舞台高），
 // 否则横向步长与叠放间距会按错误的牌宽算，列位置会错乱。
 const CARD_ASPECT = 116 / 159;
-const cardHeight = computed(() => (compact.value ? stage.h * 0.378 : 230));
+const cardHeight = computed(() => (compact.value ? stage.h * 0.252 : 153));
 const cardWidth = computed(() => cardHeight.value * CARD_ASPECT);
 
 // 同点数叠放的纵向步长：露出每张牌的顶边，够看清点数和花色
