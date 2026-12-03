@@ -214,7 +214,7 @@ const handlePass = () => {
         <div
           v-if="gameStore.lastPlayedCardsByPlayer[1]"
           class="absolute flex"
-          :class="compact ? 'top-[16px] left-[205px]' : 'top-[60px] left-[322px]'"
+          :class="compact ? 'top-[58px] left-[205px]' : 'top-[60px] left-[322px]'"
         >
           <div
             v-for="(card, index) in gameStore.lastPlayedCardsByPlayer[1]"
@@ -284,7 +284,7 @@ const handlePass = () => {
         <div
           v-if="gameStore.lastPlayedCardsByPlayer[2]"
           class="absolute flex justify-end"
-          :class="compact ? 'top-[16px] -left-[138px] w-[138px]' : 'top-[60px] -left-[315px] w-[315px]'"
+          :class="compact ? 'top-[58px] -left-[138px] w-[138px]' : 'top-[60px] -left-[315px] w-[315px]'"
         >
           <div
             v-for="(card, index) in gameStore.lastPlayedCardsByPlayer[2]"

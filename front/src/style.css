@@ -19,9 +19,9 @@
   --card-h-small: 57px;
   --card-h-normal: 87px;
   --card-h-large: 153px;
-  /* 待打出区（桌面上已出的牌）：2026-12-03 放大到 2 倍（原 72/9） */
+  /* 待打出区（桌面上已出的牌）：2026-12-03 放大到 2 倍（原 72/9），叠牌间距也拉开 */
   --card-h-played: 144px;
-  --card-step-played: 18px;
+  --card-step-played: 26px;
 }
 
 html,
@@ -74,5 +74,5 @@ body {
   --card-h-normal: calc(var(--app-h) * 0.156);
   --card-h-large: calc(var(--app-h) * 0.252);
   --card-h-played: calc(var(--app-h) * 0.162);
-  --card-step-played: calc(var(--app-h) * 0.0288);
+  --card-step-played: calc(var(--app-h) * 0.042);
 }
