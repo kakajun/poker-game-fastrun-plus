@@ -19,10 +19,31 @@
 | 出牌区 | 当前轮次场上最大的牌，尺寸随舞台高度缩放 |
 | 推荐出牌 | 轮到自己时点一下，AI 给出一个出牌方案并自动选中对应手牌；再点切换下一个（最多 6 个），确认后按 Play 打出 |
 | 托管按钮 | 右下角；托管中变红显示「取消托管」 |
+| 音效开关 | 托管左边的小喇叭，静音状态存 localStorage；关掉后所有语音与音效都停 |
 | AI 思考面板 | 桌面端右侧常显；手机紧凑模式默认收起，避免挡牌 |
 | 横屏适配 | 手机竖屏打开会整体旋转成横屏；矮屏（如 `844×390`）进入紧凑模式，按舞台高度等比缩放牌面与字号 |
 
 牌面用一张 1550×809 的雪碧图（`front/src/assets/cards-sprite.webp`，透明底 + 细描边），所有尺寸都由 `front/src/style.css` 的 `--card-h-*` 变量驱动；`Hand.vue` 里的牌高常量必须与 CSS 保持一致。
+
+## 音效与语音
+
+出牌/过牌/报单/输赢都有声音，走联机棋牌那套：**真人中文语音 + 拟音**，UI 反馈用 WebAudio 现场合成（不占体积）。
+
+| 时机 | 声音 |
+|---|---|
+| 开局 | 发牌声 |
+| 出牌 | 甩牌「唰啪」+ 报牌语音（单张报点数、对子「对 A」、三张、顺子、连对、飞机、三带一/二） |
+| 四张同点数 | 爆炸声 + 「炸弹」+ 整桌震一下 |
+| 要不起 | 「要不起」（自己过牌是「过」） |
+| 轮到玩家 | 轮到你提示音 |
+| 对手只剩 1 张 | 「我就剩一张牌啦」 |
+| 结算 | 胜利 / 失败音乐 |
+
+- 播放器在 `front/src/lib/sfx.ts`：素材走 `fetch → decodeAudioData → AudioBufferSource`，延迟比 `<audio>` 低且能叠播；点击、托管这类 UI 音是现场合成的方波/噪声，不需要文件。
+- 素材放在 `front/public/sfx/`（68 个 mp3，共 640 KB），首屏只预热 13 个核心音，其余在 `requestIdleCallback` 里按需拉取。
+- 浏览器要求音频必须由用户手势启动：第一次点屏幕/按键时会自动 `unlock()`，在此之前的声音会被丢弃（不影响游戏）。
+- 单独试听：打开 `/sfx-preview.html`（本地 dev 或线上均可）。
+- **素材来源**：[palemoky/fight-the-landlord](https://github.com/palemoky/fight-the-landlord) 的中文语音包（女声），该项目以 **GPL-3.0** 发布；如果要把本项目用于闭源分发，需要自行替换这批语音文件。
 
 ## 当前线上策略
 
@@ -139,7 +160,9 @@ front/                # Vue 3 + Vite 单页前端
 ├── src/pages/        # HomePage（选模型开局）、GamePage（对局主界面）
 ├── src/components/   # Card / Hand / RankCounter / LandscapeFrame
 ├── src/store/        # Pinia 状态，含记牌器 remainingByRank 口径
+├── src/lib/          # rules 牌型判定、sfx 音效引擎
 ├── src/composables/  # useStage（舞台尺寸）、useTheme
+├── public/sfx/       # 语音与音效素材（mp3）
 └── src/style.css     # 牌面尺寸与紧凑模式缩放变量
 deploy/               # nginx.conf、start.sh
 models/               # policy_v4.pt / .npz / 元数据
@@ -161,4 +184,4 @@ docs/images/          # README 截图
 
 ## 许可证
 
-MIT
+代码 MIT；`front/public/sfx/` 下的语音/音效素材来自 [palemoky/fight-the-landlord](https://github.com/palemoky/fight-the-landlord)，按其 GPL-3.0 许可使用。

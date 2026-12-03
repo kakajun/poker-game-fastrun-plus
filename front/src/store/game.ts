@@ -2,6 +2,29 @@ import { defineStore } from 'pinia';
 import { Rank } from '../types';
 import type { GameState, Player, Card, GameStatus } from '../types';
 import { gameApi, type GameStateModel, type CardModel, type ThinkingActionModel } from '../api/game';
+import { sfx, RANK_KEY } from '../lib/sfx';
+import { analyzeHand, HandType } from '../lib/rules';
+
+/** 把牌型翻成语音文件名，没有对应人声的返回 null */
+function voiceForPlay(cards: Card[]): { sfxName: string | null; voice: string | null } {
+  if (cards.length === 0) return { sfxName: null, voice: null };
+  const p = analyzeHand(cards);
+  const key = RANK_KEY[cards[0].rank];
+  switch (p.type) {
+    case HandType.Single: return { sfxName: 'play', voice: `single_${key}` };
+    case HandType.Pair: return { sfxName: 'play', voice: `pair_${key}` };
+    case HandType.Triple: return { sfxName: 'play', voice: `trio_${key}` };
+    case HandType.TripleWithSingle: return { sfxName: 'play', voice: 'type_trio_single' };
+    case HandType.Bomb: return { sfxName: 'bomb', voice: 'type_bomb' };
+    case HandType.Straight: return { sfxName: 'play', voice: 'type_straight' };
+    case HandType.StraightPairs: return { sfxName: 'play', voice: 'type_pairstraight' };
+    case HandType.Plane:
+    case HandType.PlaneWithWings: return { sfxName: 'play', voice: 'type_plane' };
+    default:
+      // 认不出的牌型就只放甩牌音
+      return { sfxName: 'play', voice: null };
+  }
+}
 
 function mapCard(c: CardModel): Card {
   return {
@@ -21,6 +44,10 @@ export const useGameStore = defineStore('game', {
     suggesting: boolean,
     /** 每次状态同步自增，用来丢弃过期的手牌推荐请求 */
     stateToken: number,
+    /** 首次同步只用来铺数据，不播音效（否则一进页面就是一堆叮当） */
+    hasSynced: boolean,
+    /** 每次出炸弹自增，界面据此抖一下 */
+    shakeAt: number,
   } => ({
     gameId: null,
     isAutoPlay: false,
@@ -38,6 +65,8 @@ export const useGameStore = defineStore('game', {
     suggestedIds: [],
     suggesting: false,
     stateToken: 0,
+    hasSynced: false,
+    shakeAt: 0,
   }),
 
   getters: {
@@ -66,6 +95,8 @@ export const useGameStore = defineStore('game', {
         const state = await gameApi.startGame(modelName);
         this.gameId = state.game_id;
         this.syncState(state);
+        // 开局发牌
+        sfx.clip('deal');
 
         // If first player is AI, trigger AI
         if (!this.players[this.currentPlayerIndex].isHuman) {
@@ -77,6 +108,15 @@ export const useGameStore = defineStore('game', {
     },
 
     syncState(backendState: GameStateModel) {
+      // 音效要靠「前后两帧」的差异判断发生了什么，先抓快照再更新
+      const prev = {
+        playSig: this.lastPlayedCards.map((c) => c.id).join(','),
+        current: this.currentPlayerIndex,
+        status: this.status,
+        oppCounts: this.players.filter((p) => !p.isHuman).map((p) => p.cardsCount),
+      };
+      const isFirst = !this.hasSynced;
+
       // 手牌/轮次一变，上一轮的推荐就失效了
       this.stateToken++;
       this.suggestions = [];
@@ -163,6 +203,54 @@ export const useGameStore = defineStore('game', {
           }
         }, 3000); // 3s delay as requested
       }
+    }
+
+    this.playEventSounds(prev, isFirst);
+  },
+
+  /**
+   * 按前后两帧的状态差异放音效。
+   * 只对「已经发生」的事发声，不预判，所以界面和声音永远对得上。
+   */
+  playEventSounds(
+    prev: { playSig: string; current: number; status: GameStatus; oppCounts: number[] },
+    isFirst: boolean,
+  ) {
+    this.hasSynced = true;
+    if (isFirst) return;
+
+    const sig = this.lastPlayedCards.map((c) => c.id).join(',');
+
+    if (sig && sig !== prev.playSig) {
+      // 出牌：先甩牌/爆炸，再播牌型语音（延迟一点点，别抢在音效前面）
+      const cards = this.lastPlayedCards;
+      const { sfxName, voice } = voiceForPlay(cards);
+      if (sfxName === 'bomb') {
+        sfx.clip('bomb', { gain: 0.85 });
+        this.shakeAt++;
+      } else if (sfxName) {
+        sfx.clip(sfxName, { gain: 0.9 });
+      }
+      if (voice) sfx.clip(voice, { delay: 0.16 });
+    } else if (sig && sig === prev.playSig && this.currentPlayerIndex !== prev.current) {
+      // 牌没变但换了人 —— 有人要不起。自己过牌说「过」，对手过牌说「要不起」
+      sfx.clip(this.currentPlayerIndex === 0 ? 'pass_guo' : 'pass_buyao');
+    }
+
+    // 轮到自己
+    if (this.currentPlayerIndex === 0 && prev.current !== 0 && this.status === 'playing') {
+      sfx.clip('turn');
+    }
+
+    // 对手报单（剩 1 张）
+    const oppNow = this.players.filter((p) => !p.isHuman).map((p) => p.cardsCount);
+    if (oppNow.some((n, i) => n === 1 && (prev.oppCounts[i] ?? 0) > 1)) {
+      window.setTimeout(() => sfx.clip('last1'), 200);
+    }
+
+    // 结算：先让最后一张牌的声音落下来，再放输赢
+    if (this.status === 'settlement' && prev.status !== 'settlement') {
+      window.setTimeout(() => sfx.clip(this.winnerId === 'human' ? 'win' : 'lose'), 240);
     }
   },
 

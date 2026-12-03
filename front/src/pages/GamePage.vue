@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useGameStore } from '../store/game';
 import Hand from '../components/Hand.vue';
@@ -11,11 +11,36 @@ import type { Card as CardType } from '../types';
 import { canBeat, analyzeHand, HandType } from '../lib/rules';
 import { stackGroups } from '../lib/utils';
 import { useStage } from '../composables/useStage';
+import { sfx } from '../lib/sfx';
 
 const route = useRoute();
 const gameStore = useGameStore();
 const { compact } = useStage();
 const showThinking = ref(!compact.value);
+
+// 音效开关（状态存 localStorage，刷新也记得）
+const muted = ref(sfx.muted);
+const toggleMute = () => {
+  sfx.toggleMute();
+  muted.value = sfx.muted;
+};
+const handleAutoPlay = () => {
+  sfx.play('toggle');
+  gameStore.toggleAutoPlay();
+};
+
+// 出炸弹时整桌抖一下，配合音效才有「炸」的感觉
+const shaking = ref(false);
+watch(
+  () => gameStore.shakeAt,
+  () => {
+    shaking.value = false;
+    requestAnimationFrame(() => {
+      shaking.value = true;
+      window.setTimeout(() => (shaking.value = false), 480);
+    });
+  },
+);
 
 // 出牌区：同点数的牌共用一列、纵向叠起来，其余照常横向错开
 const CARD_ASPECT = 116 / 159;
@@ -101,7 +126,7 @@ const handlePass = () => {
 <template>
   <div
     class="bg-green-800 flex flex-col justify-between overflow-hidden relative"
-    :class="compact ? 'px-2 py-1' : 'p-4'"
+    :class="[compact ? 'px-2 py-1' : 'p-4', shaking ? 'table-shake' : '']"
     :style="{ height: 'var(--app-h, 100dvh)' }"
   >
     <!-- AI Thinking Side Panel -->
@@ -337,18 +362,56 @@ const handlePass = () => {
        </div>
     </div>
 
-    <!-- 托管按钮：原顶部居中位置挪到右下角，避开记牌器和出牌区 -->
-    <button
-      @click="gameStore.toggleAutoPlay()"
-      class="absolute z-40 rounded-full font-bold shadow-lg transition-all whitespace-nowrap"
-      :class="[
-        compact ? 'right-1.5 bottom-1.5 px-2.5 py-1 text-[10px]' : 'right-6 bottom-6 px-4 py-2 text-sm',
-        gameStore.isAutoPlay ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-blue-500 text-white hover:bg-blue-600',
-      ]"
+    <!-- 右下角操作条：音效开关 + 托管（原来托管单独占一块，现在并排） -->
+    <div
+      class="absolute z-40 flex items-center"
+      :class="compact ? 'right-1.5 bottom-1.5 gap-1' : 'right-6 bottom-6 gap-2'"
     >
-      <template v-if="compact">{{ gameStore.isAutoPlay ? '取消托管' : '托管' }}</template>
-      <template v-else>{{ gameStore.isAutoPlay ? '取消托管 (Active)' : '开启托管 (Auto-play)' }}</template>
-    </button>
+      <button
+        @click="toggleMute"
+        :title="muted ? '打开音效' : '关闭音效'"
+        class="rounded-full shadow-lg transition-all border"
+        :class="[
+          compact ? 'w-7 h-7 flex items-center justify-center' : 'w-10 h-10 flex items-center justify-center',
+          muted
+            ? 'bg-black/40 text-white/50 border-white/20 hover:bg-black/55'
+            : 'bg-black/50 text-white border-white/30 hover:bg-black/65',
+        ]"
+      >
+        <svg
+          :width="compact ? 15 : 20"
+          :height="compact ? 15 : 20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M4 9.5v5h3.2L12 18.5v-13L7.2 9.5H4z" />
+          <template v-if="!muted">
+            <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+            <path d="M18 6a8.5 8.5 0 0 1 0 12" />
+          </template>
+          <template v-else>
+            <path d="M16 9.5l5 5" />
+            <path d="M21 9.5l-5 5" />
+          </template>
+        </svg>
+      </button>
+
+      <button
+        @click="handleAutoPlay"
+        class="rounded-full font-bold shadow-lg transition-all whitespace-nowrap"
+        :class="[
+          compact ? 'px-2.5 py-1 text-[10px]' : 'px-4 py-2 text-sm',
+          gameStore.isAutoPlay ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-blue-500 text-white hover:bg-blue-600',
+        ]"
+      >
+        <template v-if="compact">{{ gameStore.isAutoPlay ? '取消托管' : '托管' }}</template>
+        <template v-else>{{ gameStore.isAutoPlay ? '取消托管 (Active)' : '开启托管 (Auto-play)' }}</template>
+      </button>
+    </div>
 
     <!-- Settlement Overlay -->
     <div v-if="gameStore.status === 'settlement'" class="fixed inset-0 bg-black/80 flex items-center justify-center z-50">

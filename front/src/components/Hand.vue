@@ -5,6 +5,7 @@ import type { Card as CardType } from '../types';
 import Card from './Card.vue';
 import { stackGroups, slotCount } from '../lib/utils';
 import { useStage } from '../composables/useStage';
+import { sfx } from '../lib/sfx';
 
 const props = defineProps<{
   cards: CardType[];
@@ -200,18 +201,26 @@ const onPointerUp = () => {
 onBeforeUnmount(removeDragListeners);
 
 const playSelected = () => {
+  sfx.play('click');
   const cardsToPlay = props.cards.filter(c => selectedCards.value.has(c.id));
   emit('play', cardsToPlay);
   selectedCards.value.clear();
 };
 
 const pass = () => {
+  sfx.play('click');
   emit('pass');
   selectedCards.value.clear();
 };
 
 const cancelSelection = () => {
+  sfx.play('click');
   selectedCards.value.clear();
+};
+
+const askSuggest = () => {
+  sfx.play('suggest');
+  emit('suggest');
 };
 
 const canPlay = computed(() => {
@@ -252,7 +261,7 @@ const canPlay = computed(() => {
       </button>
 
       <button
-        @click="emit('suggest')"
+        @click="askSuggest"
         class="bg-amber-500 hover:bg-amber-600 text-white rounded-full font-bold shadow-lg transition-colors"
         :class="compact ? 'px-3 py-1 text-sm' : 'px-5 py-2'"
       >
