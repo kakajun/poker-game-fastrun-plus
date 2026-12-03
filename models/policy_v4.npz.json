@@ -39,8 +39,8 @@
     "pairwise_acc": 0.7226295216047844,
     "n": 5924
   },
-  "endgame_cards": 14,
-  "endgame_k": 6,
-  "deploy_config": "score_primary win_guard=0.005 endgame_cards=14 endgame_k=6",
+  "endgame_cards": 16,
+  "endgame_k": 3,
+  "deploy_config": "score_primary win_guard=0.005 endgame_cards=16 endgame_k=3",
   "npz": "policy_v4.npz"
 }

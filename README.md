@@ -31,9 +31,10 @@
 | 模型 | `models/policy_v4.pt` → 运行期用 `models/policy_v4.npz` |
 | 网络 | `PolicyNetV3`（flatten 历史，**纯 MLP**） |
 | 输入 | state 97 维 + 有序历史 128×8 + 每个合法动作 28 维 |
-| 决策 | 全部合法动作打分；净分优先 + 胜率守卫 `win_guard=0.005`；残局用精确解（`endgame_cards=14`, `k=6`） |
+| 决策 | 全部合法动作打分；净分优先 + 胜率守卫 `win_guard=0.005`；残局用精确解（`endgame_cards=16`, `k=3`） |
 | 推理 | **numpy 前向，运行镜像不含 torch** |
 | gate 实测 | 对 greedy 胜率 61.2%（+4.58pt，CI [0.029, 0.062]）；对 m2 净分 +0.50（CI [0.121, 0.882]） |
+| 残局阈值复核 | 2026-12-03 冻结分片 1034 deals：16/k3 vs 14/k6 净分 +0.093（CI [0.059, 0.131]，greedy）/ +0.055（[0.023, 0.087]，m2）均显著；胜率 +0.29pp / +0.19pp，CI 覆盖 0 |
 
 完整评测与阈值见 `models/policy_v4.pt.json` 的 `gate` 字段。
 

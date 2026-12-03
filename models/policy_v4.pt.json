@@ -34,9 +34,9 @@
     "source": "models/policy_v4_r7b.pt",
     "trained_from": "models/policy_v4_r7.pt",
     "win_guard": 0.005,
-    "endgame_cards": 14,
-    "endgame_k": 6,
-    "note": "检查点元数据已写入 win_guard/endgame_cards/endgame_k，PolicyAgent 无需额外参数即可复现",
+    "endgame_cards": 16,
+    "endgame_k": 3,
+    "note": "检查点元数据已写入 win_guard/endgame_cards/endgame_k，PolicyAgent 无需额外参数即可复现；2026-12-03 全量冻结分片配对复核后由 14/6 调整为 16/3（净分 +0.093/+0.055 显著，胜率 +0.29pp/+0.19pp 不显著，单次决策延迟反而更低）",
     "train_data": [
       "data/cf_v4_r2.{train,val}.w*.npz",
       "data/cf_v4_r3.{train,val}.w*.npz",
