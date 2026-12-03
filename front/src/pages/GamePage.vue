@@ -5,6 +5,8 @@ import { useGameStore } from '../store/game';
 import Hand from '../components/Hand.vue';
 import Card from '../components/Card.vue';
 import RankCounter from '../components/RankCounter.vue';
+import bot1Avatar from '../assets/bots/bot1.webp';
+import bot2Avatar from '../assets/bots/bot2.webp';
 import type { Card as CardType } from '../types';
 import { canBeat, analyzeHand, HandType } from '../lib/rules';
 import { stackGroups } from '../lib/utils';
@@ -61,6 +63,22 @@ const playedLayout = computed(() => {
   };
 });
 
+// 对手的牌背竖列：像实体牌堆一样一层压一层，只露出上沿
+const backSize = computed(() =>
+  compact.value ? { w: 20, h: 27, step: 6 } : { w: 30, h: 42, step: 11 },
+);
+
+const backStackStyle = (count: number) => {
+  const s = backSize.value;
+  const n = Math.max(count, 1);
+  return { width: `${s.w}px`, height: `${s.h + (n - 1) * s.step}px` };
+};
+
+const backCardStyle = (index: number) => {
+  const s = backSize.value;
+  return { top: `${(index - 1) * s.step}px`, width: `${s.w}px`, height: `${s.h}px` };
+};
+
 onMounted(() => {
   const modelName = route.query.model as string | undefined;
   gameStore.initGame(modelName);
@@ -86,10 +104,11 @@ const handlePass = () => {
     :style="{ height: 'var(--app-h, 100dvh)' }"
   >
     <!-- AI Thinking Side Panel -->
+    <!-- 桌面端挪到右下角（手牌居中、右侧留白），避免盖住 Bot 2 的立绘与牌堆 -->
     <div 
       v-if="gameStore.thinking"
-      class="fixed right-4 top-24 bg-black/60 backdrop-blur-md text-white rounded-xl shadow-2xl border border-white/20 z-40 transition-all duration-300"
-      :class="[showThinking ? 'translate-x-0' : 'translate-x-72', compact ? 'w-64' : 'w-80']"
+      class="fixed bg-black/60 backdrop-blur-md text-white rounded-xl shadow-2xl border border-white/20 z-40 transition-all duration-300"
+      :class="[showThinking ? 'translate-x-0' : 'translate-x-72', compact ? 'w-64 right-2 top-40' : 'w-80 right-4 bottom-20']"
     >
       <div class="p-4 flex justify-between items-center border-b border-white/10">
         <h3 class="font-bold flex items-center gap-2">
@@ -138,33 +157,59 @@ const handlePass = () => {
     />
 
     <!-- Top Area: Opponents -->
+    <!-- 布局参照 QQ 大厅：立绘在外侧、牌背竖列在靠中一侧，右侧镜像 -->
     <div class="flex justify-between items-start relative" :class="compact ? 'px-1 pt-0.5' : 'px-8 pt-4'">
 
       <!-- Opponent 1 (Left) -->
-      <div class="flex flex-col items-center relative">
-        <div
-          class="bg-gray-300 rounded-full flex items-center justify-center font-bold"
-          :class="compact ? 'w-9 h-9 text-xs mb-0.5' : 'w-16 h-16 text-xl mb-2'"
-        >
-          Bot 1
+      <div class="relative shrink-0">
+        <div class="flex items-start" :class="compact ? 'gap-1.5' : 'gap-3'">
+          <!-- 立绘 -->
+          <div class="flex flex-col items-center shrink-0">
+            <img
+              :src="bot1Avatar"
+              alt="Bot 1"
+              class="object-contain select-none"
+              :class="compact ? 'h-[70px]' : 'h-[168px]'"
+              style="filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));"
+              draggable="false"
+            />
+            <div
+              class="rounded-full bg-black/45 text-white font-bold whitespace-nowrap"
+              :class="compact ? 'px-1.5 text-[9px] leading-4 -mt-1' : 'px-2.5 text-xs leading-5 mt-0.5'"
+            >
+              Bot 1
+            </div>
+          </div>
+
+          <!-- 牌背竖列 -->
+          <div class="flex flex-col items-center">
+            <div class="relative" :style="backStackStyle(gameStore.opponent1?.cardsCount || 0)">
+              <div
+                v-for="i in (gameStore.opponent1?.cardsCount || 0)"
+                :key="i"
+                class="absolute left-0 rounded-[4px] border border-white/80 bg-gradient-to-br from-[#33639f] to-[#17335f] shadow-[0_1px_2px_rgba(0,0,0,0.4)] overflow-hidden"
+                :style="backCardStyle(i)"
+              >
+                <div
+                  class="absolute inset-[2px] rounded-[2px] border border-white/35"
+                  style="background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.22) 0 2px, transparent 2px 6px);"
+                ></div>
+              </div>
+            </div>
+            <div class="text-white/85 whitespace-nowrap" :class="compact ? 'text-[9px] leading-4 mt-1' : 'text-xs mt-2'">
+              剩 {{ gameStore.opponent1?.cardsCount || 0 }} 张
+            </div>
+            <div v-if="gameStore.opponent1?.isTurn" class="text-yellow-300 font-bold animate-pulse whitespace-nowrap" :class="compact ? 'text-[9px] leading-4' : 'text-sm mt-1'">
+              思考中…
+            </div>
+          </div>
         </div>
-        <div
-          class="bg-black/30 text-white rounded-full"
-          :class="compact ? 'text-[10px] leading-4 px-2 mb-0.5' : 'px-3 py-1 mb-2'"
-        >
-          {{ gameStore.opponent1?.cardsCount || 0 }} cards
-        </div>
-        <!-- Simplified hand view for opponent -->
-        <div v-if="!compact" class="flex -space-x-12 transform scale-75">
-             <div v-for="i in gameStore.opponent1?.cardsCount || 0" :key="i" class="w-16 h-24 bg-blue-700 border border-white rounded shadow-md"></div>
-        </div>
-        <div v-if="gameStore.opponent1?.isTurn" class="text-yellow-300 font-bold animate-pulse" :class="compact ? 'text-xs mt-0.5' : 'mt-2'">Thinking...</div>
 
         <!-- Opponent 1's Played Cards Area -->
         <div
           v-if="gameStore.lastPlayedCardsByPlayer[1]"
           class="absolute flex justify-center"
-          :class="compact ? 'top-14 left-10' : 'top-60 -right-56'"
+          :class="compact ? 'top-[74px] left-[124px]' : 'top-[210px] left-[330px]'"
         >
           <div
             v-for="(card, index) in gameStore.lastPlayedCardsByPlayer[1]"
@@ -186,29 +231,55 @@ const handlePass = () => {
       </div>
 
       <!-- Opponent 2 (Right) -->
-      <div class="flex flex-col items-center relative">
-        <div
-          class="bg-gray-300 rounded-full flex items-center justify-center font-bold"
-          :class="compact ? 'w-9 h-9 text-xs mb-0.5' : 'w-20 h-20 text-xl mb-2'"
-        >
-          Bot 2
+      <div class="relative shrink-0">
+        <div class="flex items-start" :class="compact ? 'gap-1.5' : 'gap-3'">
+          <!-- 牌背竖列（靠中一侧） -->
+          <div class="flex flex-col items-center">
+            <div class="relative" :style="backStackStyle(gameStore.opponent2?.cardsCount || 0)">
+              <div
+                v-for="i in (gameStore.opponent2?.cardsCount || 0)"
+                :key="i"
+                class="absolute left-0 rounded-[4px] border border-white/80 bg-gradient-to-br from-[#33639f] to-[#17335f] shadow-[0_1px_2px_rgba(0,0,0,0.4)] overflow-hidden"
+                :style="backCardStyle(i)"
+              >
+                <div
+                  class="absolute inset-[2px] rounded-[2px] border border-white/35"
+                  style="background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.22) 0 2px, transparent 2px 6px);"
+                ></div>
+              </div>
+            </div>
+            <div class="text-white/85 whitespace-nowrap" :class="compact ? 'text-[9px] leading-4 mt-1' : 'text-xs mt-2'">
+              剩 {{ gameStore.opponent2?.cardsCount || 0 }} 张
+            </div>
+            <div v-if="gameStore.opponent2?.isTurn" class="text-yellow-300 font-bold animate-pulse whitespace-nowrap" :class="compact ? 'text-[9px] leading-4' : 'text-sm mt-1'">
+              思考中…
+            </div>
+          </div>
+
+          <!-- 立绘（外侧） -->
+          <div class="flex flex-col items-center shrink-0">
+            <img
+              :src="bot2Avatar"
+              alt="Bot 2"
+              class="object-contain select-none"
+              :class="compact ? 'h-[70px]' : 'h-[168px]'"
+              style="filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));"
+              draggable="false"
+            />
+            <div
+              class="rounded-full bg-black/45 text-white font-bold whitespace-nowrap"
+              :class="compact ? 'px-1.5 text-[9px] leading-4 -mt-1' : 'px-2.5 text-xs leading-5 mt-0.5'"
+            >
+              Bot 2
+            </div>
+          </div>
         </div>
-        <div
-          class="bg-black/30 text-white rounded-full"
-          :class="compact ? 'text-[10px] leading-4 px-2 mb-0.5' : 'px-3 py-1 mb-2'"
-        >
-          {{ gameStore.opponent2?.cardsCount || 0 }} cards
-        </div>
-        <div v-if="!compact" class="flex -space-x-12 transform scale-75">
-             <div v-for="i in gameStore.opponent2?.cardsCount || 0" :key="i" class="w-16 h-24 bg-blue-700 border border-white rounded shadow-md"></div>
-        </div>
-        <div v-if="gameStore.opponent2?.isTurn" class="text-yellow-300 font-bold animate-pulse" :class="compact ? 'text-xs mt-0.5' : 'mt-2'">Thinking...</div>
 
         <!-- Opponent 2's Played Cards Area -->
         <div
           v-if="gameStore.lastPlayedCardsByPlayer[2]"
           class="absolute flex justify-center"
-          :class="compact ? 'top-14 right-10' : 'top-60 -left-20'"
+          :class="compact ? 'top-[74px] -left-[112px]' : 'top-[210px] -left-[300px]'"
         >
           <div
             v-for="(card, index) in gameStore.lastPlayedCardsByPlayer[2]"

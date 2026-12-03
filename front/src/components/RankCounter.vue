@@ -38,18 +38,18 @@ const cells = computed(() =>
         v-for="(cell, i) in cells"
         :key="cell.rank"
         class="flex flex-col items-center"
-        :class="[i > 0 ? 'border-l border-gray-200' : '', compact ? 'w-[25px]' : 'w-[33px]']"
+        :class="[i > 0 ? 'border-l border-gray-200' : '', compact ? 'w-[31px]' : 'w-[41px]']"
       >
         <div
           class="w-full text-center font-black text-gray-800 leading-none whitespace-nowrap"
-          :class="compact ? 'text-[10px] py-[2px]' : 'text-[13px] py-[3px]'"
+          :class="compact ? 'text-[14px] py-[3px]' : 'text-[17px] py-[4px]'"
         >
           {{ cell.label }}
         </div>
         <div
           class="w-full text-center border-t border-gray-100 font-bold leading-none tabular-nums"
           :class="[
-            compact ? 'text-[10px] py-[2px]' : 'text-[13px] py-[3px]',
+            compact ? 'text-[14px] py-[3px]' : 'text-[17px] py-[4px]',
             cell.count > 0 ? 'text-orange-500' : 'text-gray-300',
           ]"
         >
