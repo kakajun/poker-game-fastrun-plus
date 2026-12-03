@@ -30,12 +30,13 @@ export const useGameStore = defineStore('game', {
     humanPlayer: (state) => state.players.find(p => p.isHuman),
     opponent1: (state) => state.players.find(p => !p.isHuman && p.id === 'ai-1'),
     opponent2: (state) => state.players.find(p => !p.isHuman && p.id === 'ai-2'),
-    // 记牌器：每个点数还有多少张没打出去（三家手牌合计）。
-    // 只统计张数、不暴露具体是谁的牌，等价于「48 张减去已出的牌」。
+    // 记牌器：外面还没打出的牌 = 48 张 - 已出的牌 - 自己手里的牌，
+    // 也就是另外两家手上还剩多少。自己出牌不会让数字变化，只有别人出牌才减。
     remainingByRank: (state) => {
       const counts: Record<number, number> = {};
       for (let r = 3; r <= 15; r++) counts[r] = 0;
       for (const player of state.players) {
+        if (player.isHuman) continue;
         for (const card of player.hand) {
           counts[card.rank] = (counts[card.rank] ?? 0) + 1;
         }
