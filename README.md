@@ -1,10 +1,27 @@
 # Poker Game FastRun AI（跑得快 AI）
 
+![桌面端对局界面](docs/images/screenshot-desktop.jpg)
+
 三人跑得快 AI 工程：规则引擎、合法信息集编码、全动作策略网、numpy 推理服务与前端页面。
 
-规则口径见 `mainRule.md`：48 张无花色牌（3-K 各 4 张、A 3 张、2 1 张），每人 16 张，**必压 + 顶大 + 无下注**。计分含基础分、炸弹（+20/-10）与春天（±30）。
+规则口径见 `plan/mainRule.md`：48 张无花色牌（3-K 各 4 张、A 3 张、2 1 张），每人 16 张，**必压 + 顶大 + 无下注**。计分含基础分、炸弹（+20/-10）与春天（±30）。
 
-> 历史文档 `VAD_CFR_Architecture.md` / `MCCFR_TRANSFORMATION_PLAN.md` 记录的是早期探索，不代表当前线上策略。当前部署的是 `policy_v4` 策略网。
+> 历史文档 `plan/VAD_CFR_Architecture.md`、`plan/MCCFR_TRANSFORMATION_PLAN.md` 记录的是早期探索，不代表当前线上策略。当前部署的是 `policy_v4` 策略网。
+
+## 界面
+
+前端是 Vue 3 + Vite 单页应用，主打**手机横屏对局**，桌面端同时展示 AI 思考面板。
+
+| 区域 | 说明 |
+|---|---|
+| 顶部记牌器 | 13 个点数（3~2）各自**外面还剩几张**：`48 − 已出 − 自己手牌`。自己出牌数字不动，只有对手出牌才递减 |
+| 手牌区 | 同点数的牌按列叠放，只露出点数与花色；整行宽度按列数计算后居中，不遮盖左侧点数 |
+| 出牌区 | 当前轮次场上最大的牌，尺寸随舞台高度缩放 |
+| 托管按钮 | 右下角；托管中变红显示「取消托管」 |
+| AI 思考面板 | 桌面端右侧常显；手机紧凑模式默认收起，避免挡牌 |
+| 横屏适配 | 手机竖屏打开会整体旋转成横屏；矮屏（如 `844×390`）进入紧凑模式，按舞台高度等比缩放牌面与字号 |
+
+牌面用一张 1550×809 的雪碧图（`front/src/assets/cards-sprite.webp`，透明底 + 细描边），所有尺寸都由 `front/src/style.css` 的 `--card-h-*` 变量驱动；`Hand.vue` 里的牌高常量必须与 CSS 保持一致。
 
 ## 当前线上策略
 
@@ -21,12 +38,19 @@
 
 ## 快速开始
 
-### 方式 A：直接跑镜像（推荐）
+### 方式 A：直接用镜像包
 
-镜像已打包为工程根目录的 `poker-fastrun.tar.gz`（约 83MB，加载后 356MB），单容器同时提供前端页面和 API：
+仓库不含预构建镜像。先在能构建的机器上导出，再拷到目标机：
 
 ```bash
-docker load -i poker-fastrun.tar.gz
+./scripts/build-image.sh -t latest --save      # 产出 poker-fastrun-latest.tar.gz
+scp poker-fastrun-latest.tar.gz root@<host>:/root/
+```
+
+目标机上加载并启动，单容器同时提供前端页面和 API：
+
+```bash
+docker load -i poker-fastrun-latest.tar.gz
 docker run -d -p 9551:80 --restart unless-stopped --name poker-fastrun poker-fastrun:latest
 ```
 
@@ -108,9 +132,16 @@ src/
 ├── api/              # FastAPI 服务
 └── train_*.py        # 训练入口
 tools/                # 竞技场、数据生成、权重导出与校验
-front/                # Vue 3 + Vite
+front/                # Vue 3 + Vite 单页前端
+├── src/pages/        # HomePage（选模型开局）、GamePage（对局主界面）
+├── src/components/   # Card / Hand / RankCounter / LandscapeFrame
+├── src/store/        # Pinia 状态，含记牌器 remainingByRank 口径
+├── src/composables/  # useStage（舞台尺寸）、useTheme
+└── src/style.css     # 牌面尺寸与紧凑模式缩放变量
 deploy/               # nginx.conf、start.sh
 models/               # policy_v4.pt / .npz / 元数据
+plan/                 # 规则口径、v2 计划、历史架构与设计笔记
+docs/images/          # README 截图
 ```
 
 ## 评测与 CI
@@ -123,7 +154,7 @@ models/               # policy_v4.pt / .npz / 元数据
 
 - 规则是 3 人且「保本」使计分非严格零和，因此**不能声称收敛到纳什均衡**；当前指标是净分与胜率。
 - 容器默认没有鉴权。公网部署时请限制安全组来源 IP，或在前面加带认证的反向代理。
-- `PLAN.md` 是 v2 迭代计划，含验收门槛与消融矩阵；改动策略请先读它。
+- `plan/PLAN.md` 是 v2 迭代计划，含验收门槛与消融矩阵；改动策略请先读它。
 
 ## 许可证
 
