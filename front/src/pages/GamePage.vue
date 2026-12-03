@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import { useGameStore } from '../store/game';
 import Hand from '../components/Hand.vue';
 import Card from '../components/Card.vue';
+import RankCounter from '../components/RankCounter.vue';
 import type { Card as CardType } from '../types';
 import { canBeat, analyzeHand, HandType } from '../lib/rules';
 import { stackGroups } from '../lib/utils';
@@ -129,16 +130,15 @@ const handlePass = () => {
         </div>
       </div>
     </div>
+    <!-- 记牌器：顶部一行，显示每个点数还没打出去的张数 -->
+    <RankCounter
+      :counts="gameStore.remainingByRank"
+      :compact="compact"
+      class="shrink-0 z-20"
+    />
+
     <!-- Top Area: Opponents -->
-    <div class="flex justify-between items-start relative" :class="compact ? 'px-1 pt-1' : 'px-8 pt-16'">
-      <!-- Auto-play Toggle Button -->
-      <button
-        @click="gameStore.toggleAutoPlay()"
-        class="absolute left-1/2 -translate-x-1/2 rounded-full font-bold transition-all shadow-lg z-10 whitespace-nowrap"
-        :class="[compact ? 'px-3 py-1 text-xs top-0' : 'px-4 py-2 -top-2', gameStore.isAutoPlay ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-blue-500 text-white hover:bg-blue-600']"
-      >
-        {{ gameStore.isAutoPlay ? '取消托管 (Active)' : '开启托管 (Auto-play)' }}
-      </button>
+    <div class="flex justify-between items-start relative" :class="compact ? 'px-1 pt-0.5' : 'px-8 pt-4'">
 
       <!-- Opponent 1 (Left) -->
       <div class="flex flex-col items-center relative">
@@ -177,7 +177,9 @@ const handlePass = () => {
       </div>
 
       <!-- Center Area -->
-      <div class="flex flex-col items-center justify-center" :class="compact ? 'mt-6' : 'mt-24'">
+      <!-- 桌面端紧凑贴住记牌器下方：手牌叠牌较高时 "Your Turn!" 会上移，
+           原先 mt-24 会跟它撞在一起 -->
+      <div class="flex flex-col items-center justify-center" :class="compact ? 'mt-6' : 'mt-2'">
          <div v-if="gameStore.lastPlayedCards.length === 0" class="text-white/50 font-bold border-2 border-white/20 rounded-lg" :class="compact ? 'text-xs p-2' : 'text-xl p-4'">
             Waiting for play...
          </div>
@@ -254,6 +256,19 @@ const handlePass = () => {
           />
        </div>
     </div>
+
+    <!-- 托管按钮：原顶部居中位置挪到右下角，避开记牌器和出牌区 -->
+    <button
+      @click="gameStore.toggleAutoPlay()"
+      class="absolute z-40 rounded-full font-bold shadow-lg transition-all whitespace-nowrap"
+      :class="[
+        compact ? 'right-1.5 bottom-1.5 px-2.5 py-1 text-[10px]' : 'right-6 bottom-6 px-4 py-2 text-sm',
+        gameStore.isAutoPlay ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-blue-500 text-white hover:bg-blue-600',
+      ]"
+    >
+      <template v-if="compact">{{ gameStore.isAutoPlay ? '取消托管' : '托管' }}</template>
+      <template v-else>{{ gameStore.isAutoPlay ? '取消托管 (Active)' : '开启托管 (Auto-play)' }}</template>
+    </button>
 
     <!-- Settlement Overlay -->
     <div v-if="gameStore.status === 'settlement'" class="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
