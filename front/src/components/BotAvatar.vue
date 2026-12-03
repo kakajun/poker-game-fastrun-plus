@@ -135,7 +135,9 @@ watch(
   (n, prev) => {
     if (!n || n === prev) return;
     player.value?.act('hop', 0.55);
-    player.value?.setExpression('surprised');
+    // 这两个角色的表情只有 smile / shy / angry / sad（见 model.json），没有 surprised：
+    // 传不存在的 id 会被静默忽略，所以被炸时用 angry 顶一下，别写成 surprised。
+    player.value?.setExpression('angry');
     window.setTimeout(() => applyMood(props.mood), 900);
   },
 );
