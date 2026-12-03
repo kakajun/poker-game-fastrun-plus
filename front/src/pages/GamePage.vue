@@ -330,7 +330,10 @@ const handlePass = () => {
       :class="compact ? 'flex-1 justify-center pb-[calc(var(--card-h-large)+96px)]' : 'pb-8 min-h-[400px]'"
     >
        <!-- Player's Played Cards Area -->
-       <div v-if="gameStore.lastPlayedCardsByPlayer[0]" class="flex justify-center" :class="compact ? 'mt-0' : '-mt-[268px]'">
+       <!-- 桌面端：抬高到桌面中部，但必须落在左右对手出牌区下方。
+            原来 -mt-[268px] 会和两侧的牌撞在同一条横带上（五张顺子时左右各 237px，
+            中间只剩 258px，1280 宽根本放不下），下移一档后三者互不重叠 -->
+       <div v-if="gameStore.lastPlayedCardsByPlayer[0]" class="flex justify-center" :class="compact ? 'mt-0' : '-mt-[172px]'">
           <div
             v-for="(card, index) in gameStore.lastPlayedCardsByPlayer[0]"
             :key="card.id"
