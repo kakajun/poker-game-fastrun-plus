@@ -205,3 +205,5 @@ docs/images/          # README 截图
 - `kujiraq`：**CC BY-NC-SA 4.0，禁止任何商业使用**，且需署名 `Kujira: 上善無形, ZipZipPipe (CC BY-NC-SA 4.0); model by LivLiv`。以公司名义或商业化发布时，请先替换掉这个角色。
 
 模型包自带 LivLiv 的角标水印（免费导出的标记），播放器不提供关闭开关。
+
+**贴图已压缩**：两个包原始共 1.57 MB，用 `python tools/optimize_chars.py --scale 0.5 --quality 90` 把大于 400×400 的贴图等比缩到一半（`model.json` 里的目标矩形不动，只降采样精度），降到 0.93 MB；封面占位图另缩到 520px 高、共 0.09 MB。桌面上立绘是 224×336 CSS px、dpr 2 需要 448×672 设备像素，缩一半后仍有 512×768，肉眼无差别。**改的是模型贴图，属于对原角色的修改**，仍按各自条款使用。
