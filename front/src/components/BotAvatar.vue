@@ -3,8 +3,8 @@
  * 对手立绘：LivLiv Player 渲染的 2.5D 骨骼角色（呼吸 / 眨眼 / 视线跟随 / 头发摆动 / 口型）。
  *
  * 资源许可见 public/chars/LICENSE.md，**不属于本仓库 MIT**：
- *   - stella  → LivLiv Featured Characters License（个人可商用，需署名）
- *   - kujiraq → CC BY-NC-SA 4.0（禁止商业使用）
+ *   - max / stella → LivLiv Featured Characters License（个人可商用，需署名）
+ *   - kujiraq      → CC BY-NC-SA 4.0（禁止商业使用）
  *
  * 播放器是动态 import 的：不进主包，而且 WebGL2 不可用时直接退回静态图。
  */

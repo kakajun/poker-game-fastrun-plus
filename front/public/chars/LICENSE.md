@@ -9,12 +9,13 @@ The player code itself is Apache-2.0.
 
 | 文件 | 角色 | 条款 |
 |---|---|---|
+| `max.livliv` / `max.cover.webp` | Max (w01) | LivLiv Featured Characters License 1.1 |
 | `stella.livliv` / `stella.cover.webp` | Stella (v07) | LivLiv Featured Characters License 1.1 |
 | `kujiraq.livliv` / `kujiraq.cover.webp` | Kujira Q (p02) | **CC BY-NC-SA 4.0（禁止商业使用）** |
 
 ---
 
-## Stella (v07) — LivLiv Featured Characters License, version 1.1 (2026-11-16)
+## Max (w01) / Stella (v07) — LivLiv Featured Characters License, version 1.1 (2026-11-16)
 
 Made by the LivLiv team with AI. LivLiv keeps the rights this license does not grant.
 

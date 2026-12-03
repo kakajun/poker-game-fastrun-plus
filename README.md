@@ -28,12 +28,13 @@
 
 ## 对手立绘（2.5D 角色）
 
-两个对手不是静态图，而是 [livliv-dev/player](https://github.com/livliv-dev/player) 渲染的骨骼角色：单文件 `.livliv` 包（约 800 KB），WebGL2 绘制，自带呼吸、眨眼、视线跟随、头发物理摆动；轮到某人时点一次头，出炸弹时「惊」一下，结算时赢的笑、输的垮。
+两个对手不是静态图，而是 [livliv-dev/player](https://github.com/livliv-dev/player) 渲染的骨骼角色：单文件 `.livliv` 包（约 0.5 MB），WebGL2 绘制，自带呼吸、眨眼、视线跟随、头发物理摆动；轮到某人时点一次头，出炸弹时「变脸」一下，结算时赢的笑、输的垮。
 
-- 组件 `front/src/components/BotAvatar.vue`，模型放 `front/public/chars/`（`kujiraq` / `stella`）。
+- 组件 `front/src/components/BotAvatar.vue`；模型放 `front/public/chars/`，`GamePage.vue` 顶部的 `CHARACTERS` 表里登记，Bot 1 = `max`（男）、Bot 2 = `stella`（女），另备一个 `kujiraq` 可随时换。
 - 播放器是**动态 import**，不进主包；WebGL2 不可用、模型加载失败或 WebGL 上下文被回收时，自动退回 `front/src/assets/bots/` 里的静态立绘。
 - 口型跟语音走：`sfx.ts` 把 `AnalyserNode` 串在输出链上，`level()` 给出实时响度，`BotAvatar` 用 `player.use()` 驱动 `mouthOpen`，报牌语音一响嘴就动。
-- **资源许可另算，不适用本仓库 MIT**：`stella` 走 LivLiv Featured Characters License（个人可商用、需署名 `Characters: LivLiv (livliv.ai)`）；`kujiraq` 是 **CC BY-NC-SA 4.0，禁止商业使用**。详见 `front/public/chars/LICENSE.md`。
+- 这两个模型的表情只有 `smile` / `shy` / `angry` / `sad`，**没有 `surprised`**，传不存在的 id 会被静默忽略；炸弹受惊因此用 `angry`。
+- **资源许可另算，不适用本仓库 MIT**：`max` / `stella` 走 LivLiv Featured Characters License（个人可商用、需署名 `Characters: LivLiv (livliv.ai)`）；`kujiraq` 是 **CC BY-NC-SA 4.0，禁止商业使用**。详见 `front/public/chars/LICENSE.md`。
 
 ## 音效与语音
 
@@ -201,9 +202,11 @@ docs/images/          # README 截图
 
 `front/public/chars/` 下的角色模型来自 [livliv-dev/player](https://github.com/livliv-dev/player)，同样不适用 MIT，条款见 `front/public/chars/LICENSE.md`：
 
-- `stella`：LivLiv Featured Characters License 1.1——个人可商用，但**必须署名** `Characters: LivLiv (livliv.ai)`，公司/组织商用需先取得授权。
-- `kujiraq`：**CC BY-NC-SA 4.0，禁止任何商业使用**，且需署名 `Kujira: 上善無形, ZipZipPipe (CC BY-NC-SA 4.0); model by LivLiv`。以公司名义或商业化发布时，请先替换掉这个角色。
+- `max`、`stella`：LivLiv Featured Characters License 1.1——个人可商用，但**必须署名** `Characters: LivLiv (livliv.ai)`，公司/组织商用需先取得授权。
+- `kujiraq`：**CC BY-NC-SA 4.0，禁止任何商业使用**，且需署名 `Kujira: 上善無形, ZipZipPipe (CC BY-NC-SA 4.0); model by LivLiv`。以公司名义或商业化发布时，请先替换掉这个角色（当前对局默认不使用它）。
 
 模型包自带 LivLiv 的角标水印（免费导出的标记），播放器不提供关闭开关。
 
-**贴图已压缩**：两个包原始共 1.57 MB，用 `python tools/optimize_chars.py --scale 0.5 --quality 90` 把大于 400×400 的贴图等比缩到一半（`model.json` 里的目标矩形不动，只降采样精度），降到 0.93 MB；封面占位图另缩到 520px 高、共 0.09 MB。桌面上立绘是 224×336 CSS px、dpr 2 需要 448×672 设备像素，缩一半后仍有 512×768，肉眼无差别。**改的是模型贴图，属于对原角色的修改**，仍按各自条款使用。
+**贴图已压缩**：三个包原始共 2.0 MB，用 `python tools/optimize_chars.py --scale 0.5 --quality 90` 把大于 400×400 的贴图等比缩到一半（`model.json` 里的目标矩形不动，只降采样精度），现在 `kujiraq` 0.47 MB、`stella` 0.46 MB、`max` 0.35 MB，合计 1.27 MB；封面占位图另缩到 520px 高、共 0.09 MB。桌面立绘是 224×336 CSS px、dpr 2 需要 448×672 设备像素，缩一半后仍有 512×768，肉眼无差别。
+
+注意脚本会处理 `public/chars/` 下**所有** `.livliv`，对已经压过的包再跑一次会再缩一半，所以不要顺手重复执行。**改的是模型贴图，属于对原角色的修改**，仍按各自条款使用。

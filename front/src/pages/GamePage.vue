@@ -20,20 +20,17 @@ const { compact } = useStage();
 const showThinking = ref(!compact.value);
 
 // 对手立绘：LivLiv 2.5D 角色（资源在 public/chars，许可见同目录 LICENSE.md）
-// Bot 1 = Kujira Q（CC BY-NC-SA 4.0，禁止商用）；Bot 2 = Stella（个人可商用，需署名）
+// max / stella 是个人可商用（需署名）；kujiraq 是 CC BY-NC-SA 4.0，禁止商用
+const CHARACTERS = {
+  max: { name: 'Max', src: '/chars/max.livliv', poster: '/chars/max.cover.webp' },
+  stella: { name: 'Stella', src: '/chars/stella.livliv', poster: '/chars/stella.cover.webp' },
+  kujiraq: { name: 'Kujira Q', src: '/chars/kujiraq.livliv', poster: '/chars/kujiraq.cover.webp' },
+} as const;
+
+/** 换人只改这两行 */
 const AVATAR = {
-  bot1: {
-    name: 'Kujira Q',
-    src: '/chars/kujiraq.livliv',
-    poster: '/chars/kujiraq.cover.webp',
-    fallback: bot1Avatar,
-  },
-  bot2: {
-    name: 'Stella',
-    src: '/chars/stella.livliv',
-    poster: '/chars/stella.cover.webp',
-    fallback: bot2Avatar,
-  },
+  bot1: { ...CHARACTERS.max, fallback: bot1Avatar },
+  bot2: { ...CHARACTERS.stella, fallback: bot2Avatar },
 };
 
 /** 结算时赢的人才笑 */
@@ -49,6 +46,12 @@ const muted = ref(sfx.muted);
 const toggleMute = () => {
   sfx.toggleMute();
   muted.value = sfx.muted;
+};
+// 语音包音色：女声 / 男声（同样记在 localStorage，切换会试听一句）
+const voice = ref(sfx.voice);
+const toggleVoice = () => {
+  sfx.toggleVoice();
+  voice.value = sfx.voice;
 };
 const handleAutoPlay = () => {
   sfx.play('toggle');
@@ -401,6 +404,15 @@ const handlePass = () => {
       class="absolute z-40 flex items-center"
       :class="compact ? 'right-1.5 bottom-1.5 gap-1' : 'right-6 bottom-6 gap-2'"
     >
+      <button
+        @click="toggleVoice"
+        :title="`切换语音音色（当前${voice === 'male' ? '男声' : '女声'}）`"
+        class="rounded-full shadow-lg transition-all border font-bold bg-black/50 text-white border-white/30 hover:bg-black/65"
+        :class="compact ? 'px-2 py-1 text-[10px]' : 'px-3 py-2 text-sm'"
+      >
+        {{ voice === 'male' ? '男声' : '女声' }}
+      </button>
+
       <button
         @click="toggleMute"
         :title="muted ? '打开音效' : '关闭音效'"

@@ -33,13 +33,15 @@
     button.sfx.cool { background: linear-gradient(180deg, #3f4a56, #262e37); border-color: #90a4b8; }
     .bar { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #b7e7cd; }
     input[type=range] { width: 170px; accent-color: #4ade80; }
+    button.sfx.swap { padding: 7px 16px; display: inline-flex; align-items: center; flex-direction: row; }
+    button.sfx.swap.on { background: linear-gradient(180deg, #4ade80, #22a35c); border-color: #86efac; color: #06281a; }
     #log { font-size: 12px; color: #7fc9a1; min-height: 16px; }
   </style>
 </head>
 <body>
   <h1>牌桌语音 / 音效试听</h1>
   <p class="hint">
-    真人中文语音包（对 A、要不起、炸弹、报单…）+ 甩牌/爆炸/输赢音效。<br />
+    真人中文语音包（对 A、要不起、炸弹、报单…）+ 甩牌/爆炸/输赢音效，女声 / 男声各一套。<br />
     素材来自开源斗地主项目 palemoky/fight-the-landlord（GPL-3.0），游戏内由 WebAudio 解码播放。
   </p>
 
@@ -58,6 +60,11 @@
     <div class="grid" id="g-sfx"></div>
   </section>
 
+  <div class="bar">
+    <span>音色</span>
+    <button class="sfx swap on" data-voice="female">女声</button>
+    <button class="sfx swap" data-voice="male">男声</button>
+  </div>
   <div class="bar">
     <span>音量</span>
     <input id="vol" type="range" min="0" max="100" value="90" />
@@ -86,13 +93,29 @@
     const log = document.getElementById('log');
     let current = null;
 
+    // 甩牌/爆炸这类效果音不分男女，两套语音共用
+    const EFFECTS = new Set(['play', 'bomb', 'deal', 'turn', 'warning', 'win', 'lose', 'plane', 'straight']);
+    let voice = localStorage.getItem('poker.sfx.voice') === 'male' ? 'male' : 'female';
+
+    const pathOf = (name) => (EFFECTS.has(name) ? `/sfx/${name}.mp3` : `/sfx/${voice}/${name}.mp3`);
+
     const play = (name) => {
       if (current) { current.pause(); }
-      const a = new Audio(`/sfx/${name}.mp3`);
+      const a = new Audio(pathOf(name));
       a.volume = Number(vol.value) / 100;
-      a.play().then(() => { log.textContent = `播放：${name}`; }).catch((e) => { log.textContent = `播放失败：${e.message}`; });
+      a.play().then(() => { log.textContent = `播放：${pathOf(name).slice(5)}`; }).catch((e) => { log.textContent = `播放失败：${e.message}`; });
       current = a;
     };
+
+    document.querySelectorAll('button.swap').forEach((b) => {
+      b.onclick = () => {
+        voice = b.dataset.voice;
+        localStorage.setItem('poker.sfx.voice', voice);
+        document.querySelectorAll('button.swap').forEach((x) => x.classList.toggle('on', x === b));
+        play('pass_buyao');
+      };
+    });
+    document.querySelector(`button.swap[data-voice="${voice}"]`)?.classList.add('on');
 
     Object.entries(groups).forEach(([id, list]) => {
       const box = document.getElementById(id);
