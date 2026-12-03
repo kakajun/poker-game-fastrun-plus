@@ -22,8 +22,18 @@
 | 音效开关 | 托管左边的小喇叭，静音状态存 localStorage；关掉后所有语音与音效都停 |
 | AI 思考面板 | 桌面端右侧常显；手机紧凑模式默认收起，避免挡牌 |
 | 横屏适配 | 手机竖屏打开会整体旋转成横屏；矮屏（如 `844×390`）进入紧凑模式，按舞台高度等比缩放牌面与字号 |
+| 对手立绘 | WebGL2 渲染的 2.5D 角色（呼吸 / 眨眼 / 视线跟随鼠标 / 头发摆动 / 说话口型），模型不是图片 |
 
 牌面用一张 1550×809 的雪碧图（`front/src/assets/cards-sprite.webp`，透明底 + 细描边），所有尺寸都由 `front/src/style.css` 的 `--card-h-*` 变量驱动；`Hand.vue` 里的牌高常量必须与 CSS 保持一致。
+
+## 对手立绘（2.5D 角色）
+
+两个对手不是静态图，而是 [livliv-dev/player](https://github.com/livliv-dev/player) 渲染的骨骼角色：单文件 `.livliv` 包（约 800 KB），WebGL2 绘制，自带呼吸、眨眼、视线跟随、头发物理摆动；轮到某人时点一次头，出炸弹时「惊」一下，结算时赢的笑、输的垮。
+
+- 组件 `front/src/components/BotAvatar.vue`，模型放 `front/public/chars/`（`kujiraq` / `stella`）。
+- 播放器是**动态 import**，不进主包；WebGL2 不可用、模型加载失败或 WebGL 上下文被回收时，自动退回 `front/src/assets/bots/` 里的静态立绘。
+- 口型跟语音走：`sfx.ts` 把 `AnalyserNode` 串在输出链上，`level()` 给出实时响度，`BotAvatar` 用 `player.use()` 驱动 `mouthOpen`，报牌语音一响嘴就动。
+- **资源许可另算，不适用本仓库 MIT**：`stella` 走 LivLiv Featured Characters License（个人可商用、需署名 `Characters: LivLiv (livliv.ai)`）；`kujiraq` 是 **CC BY-NC-SA 4.0，禁止商业使用**。详见 `front/public/chars/LICENSE.md`。
 
 ## 音效与语音
 
@@ -158,10 +168,11 @@ src/
 tools/                # 竞技场、数据生成、权重导出与校验
 front/                # Vue 3 + Vite 单页前端
 ├── src/pages/        # HomePage（选模型开局）、GamePage（对局主界面）
-├── src/components/   # Card / Hand / RankCounter / LandscapeFrame
+├── src/components/   # Card / Hand / BotAvatar / RankCounter / LandscapeFrame
 ├── src/store/        # Pinia 状态，含记牌器 remainingByRank 口径
-├── src/lib/          # rules 牌型判定、sfx 音效引擎
+├── src/lib/          # rules 牌型判定、sfx 音效引擎（含口型响度）
 ├── src/composables/  # useStage（舞台尺寸）、useTheme
+├── public/chars/     # 对手 2.5D 角色包（.livliv + 许可）
 ├── public/sfx/       # 语音与音效素材（mp3）
 └── src/style.css     # 牌面尺寸与紧凑模式缩放变量
 deploy/               # nginx.conf、start.sh
@@ -187,3 +198,10 @@ docs/images/          # README 截图
 代码采用 [MIT 许可证](LICENSE)：可自由使用、修改、分发，保留版权声明即可。
 
 `front/public/sfx/` 下的语音/音效素材来自 [palemoky/fight-the-landlord](https://github.com/palemoky/fight-the-landlord)，按其 GPL-3.0 许可使用——这部分素材不适用 MIT，闭源分发前请自行替换。
+
+`front/public/chars/` 下的角色模型来自 [livliv-dev/player](https://github.com/livliv-dev/player)，同样不适用 MIT，条款见 `front/public/chars/LICENSE.md`：
+
+- `stella`：LivLiv Featured Characters License 1.1——个人可商用，但**必须署名** `Characters: LivLiv (livliv.ai)`，公司/组织商用需先取得授权。
+- `kujiraq`：**CC BY-NC-SA 4.0，禁止任何商业使用**，且需署名 `Kujira: 上善無形, ZipZipPipe (CC BY-NC-SA 4.0); model by LivLiv`。以公司名义或商业化发布时，请先替换掉这个角色。
+
+模型包自带 LivLiv 的角标水印（免费导出的标记），播放器不提供关闭开关。

@@ -5,6 +5,7 @@ import { useGameStore } from '../store/game';
 import Hand from '../components/Hand.vue';
 import Card from '../components/Card.vue';
 import RankCounter from '../components/RankCounter.vue';
+import BotAvatar from '../components/BotAvatar.vue';
 import bot1Avatar from '../assets/bots/bot1.webp';
 import bot2Avatar from '../assets/bots/bot2.webp';
 import type { Card as CardType } from '../types';
@@ -17,6 +18,31 @@ const route = useRoute();
 const gameStore = useGameStore();
 const { compact } = useStage();
 const showThinking = ref(!compact.value);
+
+// 对手立绘：LivLiv 2.5D 角色（资源在 public/chars，许可见同目录 LICENSE.md）
+// Bot 1 = Kujira Q（CC BY-NC-SA 4.0，禁止商用）；Bot 2 = Stella（个人可商用，需署名）
+const AVATAR = {
+  bot1: {
+    name: 'Kujira Q',
+    src: '/chars/kujiraq.livliv',
+    poster: '/chars/kujiraq.cover.webp',
+    fallback: bot1Avatar,
+  },
+  bot2: {
+    name: 'Stella',
+    src: '/chars/stella.livliv',
+    poster: '/chars/stella.cover.webp',
+    fallback: bot2Avatar,
+  },
+};
+
+/** 结算时赢的人才笑 */
+const moodFor = (id: string): 'neutral' | 'smile' | 'sad' => {
+  if (gameStore.status !== 'settlement' || !gameStore.winnerId) return 'neutral';
+  return gameStore.winnerId === id ? 'smile' : 'sad';
+};
+const bot1Mood = computed(() => moodFor('ai-1'));
+const bot2Mood = computed(() => moodFor('ai-2'));
 
 // 音效开关（状态存 localStorage，刷新也记得）
 const muted = ref(sfx.muted);
@@ -196,13 +222,15 @@ const handlePass = () => {
         <div class="flex items-start" :class="compact ? 'gap-1.5' : 'gap-3'">
           <!-- 立绘 -->
           <div class="flex flex-col items-center shrink-0">
-            <img
-              :src="bot1Avatar"
-              alt="Bot 1"
-              class="object-contain select-none"
-              :class="compact ? 'h-[140px]' : 'h-[336px]'"
-              style="filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));"
-              draggable="false"
+            <BotAvatar
+              :name="AVATAR.bot1.name"
+              :src="AVATAR.bot1.src"
+              :poster="AVATAR.bot1.poster"
+              :fallback="AVATAR.bot1.fallback"
+              :height="compact ? 140 : 336"
+              :is-turn="!!gameStore.opponent1?.isTurn"
+              :mood="bot1Mood"
+              :startle="gameStore.shakeAt"
             />
             <div
               class="rounded-full bg-black/45 text-white font-bold whitespace-nowrap"
@@ -289,13 +317,15 @@ const handlePass = () => {
 
           <!-- 立绘（外侧） -->
           <div class="flex flex-col items-center shrink-0">
-            <img
-              :src="bot2Avatar"
-              alt="Bot 2"
-              class="object-contain select-none"
-              :class="compact ? 'h-[140px]' : 'h-[336px]'"
-              style="filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));"
-              draggable="false"
+            <BotAvatar
+              :name="AVATAR.bot2.name"
+              :src="AVATAR.bot2.src"
+              :poster="AVATAR.bot2.poster"
+              :fallback="AVATAR.bot2.fallback"
+              :height="compact ? 140 : 336"
+              :is-turn="!!gameStore.opponent2?.isTurn"
+              :mood="bot2Mood"
+              :startle="gameStore.shakeAt"
             />
             <div
               class="rounded-full bg-black/45 text-white font-bold whitespace-nowrap"

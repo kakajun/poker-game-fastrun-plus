@@ -34,6 +34,8 @@ const BASE = '/sfx/';
 class SfxEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private analyser: AnalyserNode | null = null;
+  private wave: Uint8Array | null = null;
   private noise: AudioBuffer | null = null;
   private unlocked = false;
   private mutedState = false;
@@ -80,6 +82,24 @@ class SfxEngine {
     if (this.master) this.master.gain.value = this.volume;
   }
 
+  /**
+   * 当前输出的响度（0~1），给立绘做口型用。
+   * 语音素材的 RMS 大多落在 0.02~0.2，乘个系数拉到口型可用的范围。
+   */
+  level(): number {
+    const analyser = this.analyser;
+    const wave = this.wave;
+    if (!analyser || !wave || !this.ctx || this.ctx.state !== 'running') return 0;
+    analyser.getByteTimeDomainData(wave);
+    let sum = 0;
+    for (let i = 0; i < wave.length; i++) {
+      const v = (wave[i] - 128) / 128;
+      sum += v * v;
+    }
+    const rms = Math.sqrt(sum / wave.length);
+    return Math.min(1, rms * 4.5);
+  }
+
   /** 首次交互时创建 AudioContext（此时浏览器才允许出声） */
   unlock() {
     if (this.unlocked) {
@@ -98,10 +118,17 @@ class SfxEngine {
       comp.ratio.value = 5;
       comp.attack.value = 0.004;
       comp.release.value = 0.22;
-      master.connect(comp);
+      // 分析器串在 master 与压缩器之间：既不改变音色，又能实时拿到响度给立绘做口型
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0.55;
+      master.connect(analyser);
+      analyser.connect(comp);
       comp.connect(ctx.destination);
       this.ctx = ctx;
       this.master = master;
+      this.analyser = analyser;
+      this.wave = new Uint8Array(analyser.fftSize);
       this.noise = this.makeNoise(1);
       this.unlocked = true;
       void ctx.resume();
