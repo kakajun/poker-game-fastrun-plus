@@ -20,6 +20,7 @@
 | 推荐出牌 | 轮到自己时点一下，AI 给出一个出牌方案并自动选中对应手牌；再点切换下一个（最多 6 个），确认后按 Play 打出 |
 | 托管按钮 | 右下角；托管中变红显示「取消托管」 |
 | 音效开关 | 托管左边的小喇叭，静音状态存 localStorage；关掉后所有语音与音效都停 |
+| 音色切换 | 小喇叭左边的「女声 / 男声」，点一下换整套报牌语音（会试听一句），选择同样存 localStorage |
 | AI 思考面板 | 桌面端右侧常显；手机紧凑模式默认收起，避免挡牌 |
 | 横屏适配 | 手机竖屏打开会整体旋转成横屏；矮屏（如 `844×390`）进入紧凑模式，按舞台高度等比缩放牌面与字号 |
 | 对手立绘 | WebGL2 渲染的 2.5D 角色（呼吸 / 眨眼 / 视线跟随鼠标 / 头发摆动 / 说话口型），模型不是图片 |
@@ -51,10 +52,11 @@
 | 结算 | 胜利 / 失败音乐 |
 
 - 播放器在 `front/src/lib/sfx.ts`：素材走 `fetch → decodeAudioData → AudioBufferSource`，延迟比 `<audio>` 低且能叠播；点击、托管这类 UI 音是现场合成的方波/噪声，不需要文件。
-- 素材放在 `front/public/sfx/`（68 个 mp3，共 640 KB），首屏只预热 13 个核心音，其余在 `requestIdleCallback` 里按需拉取。
+- 素材放在 `front/public/sfx/`（127 个 mp3，共 738 KB）：`sfx/*.mp3` 是**女声**语音 + 9 个共用效果音，`sfx/male/*.mp3` 是同一套台词的**男声**版本。首屏只预热 13 个核心音，其余在 `requestIdleCallback` 里按需拉取。
+- 右下角喇叭左边的「女声 / 男声」按钮可切换音色，选择存 `localStorage`（`poker.sfx.voice`），切换时会试听一句「要不起」；缓存按「音色/文件名」分键，切过去不会串音。
 - 浏览器要求音频必须由用户手势启动：第一次点屏幕/按键时会自动 `unlock()`，在此之前的声音会被丢弃（不影响游戏）。
-- 单独试听：打开 `/sfx-preview.html`（本地 dev 或线上均可）。
-- **素材来源**：[palemoky/fight-the-landlord](https://github.com/palemoky/fight-the-landlord) 的中文语音包（女声），该项目以 **GPL-3.0** 发布；如果要把本项目用于闭源分发，需要自行替换这批语音文件。
+- 单独试听：打开 `/sfx-preview.html`（本地 dev 或线上均可），页面顶部可切女声 / 男声。
+- **素材来源**：[palemoky/fight-the-landlord](https://github.com/palemoky/fight-the-landlord) 的中文语音包（男女两套，原仓库 GPL-3.0）；如果要把本项目用于闭源分发，需要自行替换这批语音文件。男声比女声少 1 条「看牌」台词，`pass_kan` / `pass_yaobuqi` 用同一份「不要 / 要不起」补齐。
 
 ## 当前线上策略
 
@@ -174,7 +176,7 @@ front/                # Vue 3 + Vite 单页前端
 ├── src/lib/          # rules 牌型判定、sfx 音效引擎（含口型响度）
 ├── src/composables/  # useStage（舞台尺寸）、useTheme
 ├── public/chars/     # 对手 2.5D 角色包（.livliv + 许可）
-├── public/sfx/       # 语音与音效素材（mp3）
+├── public/sfx/       # 语音与音效素材（mp3，女声在根目录、男声在 male/）
 └── src/style.css     # 牌面尺寸与紧凑模式缩放变量
 deploy/               # nginx.conf、start.sh
 models/               # policy_v4.pt / .npz / 元数据
@@ -198,7 +200,7 @@ docs/images/          # README 截图
 
 代码采用 [MIT 许可证](LICENSE)：可自由使用、修改、分发，保留版权声明即可。
 
-`front/public/sfx/` 下的语音/音效素材来自 [palemoky/fight-the-landlord](https://github.com/palemoky/fight-the-landlord)，按其 GPL-3.0 许可使用——这部分素材不适用 MIT，闭源分发前请自行替换。
+`front/public/sfx/` 下的语音/音效素材来自 [palemoky/fight-the-landlord](https://github.com/palemoky/fight-the-landlord)，其上架的是男女两套中文语音包，按该项目 **GPL-3.0** 许可使用——这部分素材不适用 MIT，闭源分发前请自行替换。
 
 `front/public/chars/` 下的角色模型来自 [livliv-dev/player](https://github.com/livliv-dev/player)，同样不适用 MIT，条款见 `front/public/chars/LICENSE.md`：
 
