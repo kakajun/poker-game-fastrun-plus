@@ -224,15 +224,6 @@ const canPlay = computed(() => {
     <!-- Controls (Only for Human) -->
     <div v-if="isHuman && isTurn" class="flex z-50" :class="compact ? 'gap-2' : 'gap-4'">
       <button
-        @click="emit('suggest')"
-        class="bg-amber-500 hover:bg-amber-600 text-white rounded-full font-bold shadow-lg transition-colors"
-        :class="compact ? 'px-3 py-1 text-sm' : 'px-5 py-2'"
-      >
-        <template v-if="compact">推荐{{ suggestTotal ? ` ${suggestCount}/${suggestTotal}` : '' }}</template>
-        <template v-else>推荐出牌{{ suggestTotal ? ` ${suggestCount}/${suggestTotal}` : '' }}</template>
-      </button>
-
-      <button
         @click="pass"
         class="bg-gray-500 hover:bg-gray-600 text-white rounded-full font-bold shadow-lg transition-colors"
         :class="compact ? 'px-4 py-1 text-sm' : 'px-6 py-2'"
@@ -240,11 +231,13 @@ const canPlay = computed(() => {
         Pass
       </button>
 
+      <!-- 用 invisible 占位而不是 v-if：Cancel 出现/消失时按钮不位移，
+           最右边的「推荐」位置固定，连点才不会点空 -->
       <button
         @click="cancelSelection"
-        v-if="selectedCards.size > 0"
         class="bg-red-500 hover:bg-red-600 text-white rounded-full font-bold shadow-lg transition-colors"
-        :class="compact ? 'px-4 py-1 text-sm' : 'px-6 py-2'"
+        :class="[compact ? 'px-4 py-1 text-sm' : 'px-6 py-2', selectedCards.size === 0 ? 'invisible' : '']"
+        :disabled="selectedCards.size === 0"
       >
         Cancel
       </button>
@@ -256,6 +249,15 @@ const canPlay = computed(() => {
         :class="compact ? 'px-4 py-1 text-sm' : 'px-6 py-2'"
       >
         Play
+      </button>
+
+      <button
+        @click="emit('suggest')"
+        class="bg-amber-500 hover:bg-amber-600 text-white rounded-full font-bold shadow-lg transition-colors"
+        :class="compact ? 'px-3 py-1 text-sm' : 'px-5 py-2'"
+      >
+        <template v-if="compact">推荐{{ suggestTotal ? ` ${suggestCount}/${suggestTotal}` : '' }}</template>
+        <template v-else>推荐出牌{{ suggestTotal ? ` ${suggestCount}/${suggestTotal}` : '' }}</template>
       </button>
     </div>
 
