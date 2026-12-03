@@ -71,5 +71,11 @@ export const gameApi = {
   async triggerAi(gameId: string): Promise<GameStateModel> {
     const response = await axios.post(`${API_BASE_URL}/game/${gameId}/ai`);
     return response.data;
+  },
+
+  // 人类回合的出牌建议：只计算不落子，多次调用可拿不同方案
+  async suggest(gameId: string): Promise<ThinkingModel> {
+    const response = await axios.get(`${API_BASE_URL}/game/${gameId}/suggest`);
+    return response.data;
   }
 };

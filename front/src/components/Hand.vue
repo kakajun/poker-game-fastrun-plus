@@ -1,6 +1,6 @@
 
 <script setup lang="ts">
-import { ref, computed, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import type { Card as CardType } from '../types';
 import Card from './Card.vue';
 import { stackGroups, slotCount } from '../lib/utils';
@@ -10,14 +10,28 @@ const props = defineProps<{
   cards: CardType[];
   isHuman?: boolean;
   isTurn?: boolean;
+  /** 推荐出牌要自动选中的牌 id */
+  pickIds?: string[];
+  /** 当前推荐序号（1 起，0 表示还没推荐） */
+  suggestCount?: number;
+  /** 本轮推荐方案总数 */
+  suggestTotal?: number;
 }>();
 
 const emit = defineEmits<{
   (e: 'play', cards: CardType[]): void;
   (e: 'pass'): void;
+  (e: 'suggest'): void;
 }>();
 
 const selectedCards = ref<Set<string>>(new Set());
+
+// 点「推荐」后由父组件把推荐的牌传进来，这里直接选中；
+// 手动点牌不经过这里，不会把用户的选择冲掉。
+watch(() => props.pickIds, (ids) => {
+  if (!ids || ids.length === 0) return;
+  selectedCards.value = new Set(ids);
+});
 
 // Use cards directly as provided by props (assuming backend handles sorting)
 const sortedCards = computed(() => {
@@ -209,6 +223,15 @@ const canPlay = computed(() => {
   <div class="flex flex-col items-center w-full" :class="compact ? 'gap-1' : 'gap-6'">
     <!-- Controls (Only for Human) -->
     <div v-if="isHuman && isTurn" class="flex z-50" :class="compact ? 'gap-2' : 'gap-4'">
+      <button
+        @click="emit('suggest')"
+        class="bg-amber-500 hover:bg-amber-600 text-white rounded-full font-bold shadow-lg transition-colors"
+        :class="compact ? 'px-3 py-1 text-sm' : 'px-5 py-2'"
+      >
+        <template v-if="compact">推荐{{ suggestTotal ? ` ${suggestCount}/${suggestTotal}` : '' }}</template>
+        <template v-else>推荐出牌{{ suggestTotal ? ` ${suggestCount}/${suggestTotal}` : '' }}</template>
+      </button>
+
       <button
         @click="pass"
         class="bg-gray-500 hover:bg-gray-600 text-white rounded-full font-bold shadow-lg transition-colors"

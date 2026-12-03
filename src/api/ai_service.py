@@ -84,6 +84,52 @@ class AIService:
 
     # ------------------------------------------------------------------
 
+    def suggest(self, state: GameState, limit: int = 6) -> AIThinkingModel:
+        """人类回合的出牌建议：按 AI 的排序给出前若干个不重复动作，不落子。
+
+        第一条就是 AI 自己会打的牌，后面按同一套排序展开，供前端循环切换。
+        """
+        moves = state.legal_moves(self.cfg)
+        if not moves:
+            return AIThinkingModel(player_idx=state.current, top_actions=[],
+                                   chosen_play="")
+
+        chosen = self.predict(state)[0]
+        if self.neural is not None:
+            ranked = self.neural.rank_moves(state)
+        else:
+            ranked = self.policy.rank_moves(state)
+
+        def sig(m: Move):
+            return (bool(m.is_pass), m.cards)
+
+        ordered = [chosen]
+        seen = {sig(chosen)}
+        for m in ranked:
+            if sig(m) in seen:
+                continue
+            seen.add(sig(m))
+            ordered.append(m)
+
+        hand = state.hand()
+        top = []
+        for i, m in enumerate(ordered[:limit]):
+            steps_after = -1
+            if not m.is_pass:
+                steps_after = min_steps(hand - m.cards, self.cfg)
+            top.append(AIActionThinkingModel(
+                play=describe(m, steps_after),
+                regret=0.0,
+                # 仅表示推荐序位强弱，不是胜率
+                prob=round(1.0 / (i + 1), 3),
+                cards=[int(c.id) for c in play_to_model(m).cards],
+            ))
+        chosen_steps = -1
+        if not chosen.is_pass:
+            chosen_steps = min_steps(hand - chosen.cards, self.cfg)
+        return AIThinkingModel(player_idx=state.current, top_actions=top,
+                               chosen_play=describe(chosen, chosen_steps))
+
     def build_thinking(self, state: GameState, chosen: Move) -> AIThinkingModel:
         hand = state.hand()
         if self.neural is not None:

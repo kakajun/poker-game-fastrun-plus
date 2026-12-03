@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { Rank } from '../types';
 import type { GameState, Player, Card, GameStatus } from '../types';
-import { gameApi, type GameStateModel, type CardModel } from '../api/game';
+import { gameApi, type GameStateModel, type CardModel, type ThinkingActionModel } from '../api/game';
 
 function mapCard(c: CardModel): Card {
   return {
@@ -11,7 +11,17 @@ function mapCard(c: CardModel): Card {
 }
 
 export const useGameStore = defineStore('game', {
-  state: (): GameState & { gameId: string | null, isAutoPlay: boolean } => ({
+  state: (): GameState & {
+    gameId: string | null,
+    isAutoPlay: boolean,
+    // 推荐出牌：本轮拉到的候选方案、当前索引、要选中的手牌 id
+    suggestions: ThinkingActionModel[],
+    suggestIndex: number,
+    suggestedIds: string[],
+    suggesting: boolean,
+    /** 每次状态同步自增，用来丢弃过期的手牌推荐请求 */
+    stateToken: number,
+  } => ({
     gameId: null,
     isAutoPlay: false,
     status: 'lobby',
@@ -23,6 +33,11 @@ export const useGameStore = defineStore('game', {
     deck: [],
     winnerId: null,
     thinking: undefined,
+    suggestions: [],
+    suggestIndex: -1,
+    suggestedIds: [],
+    suggesting: false,
+    stateToken: 0,
   }),
 
   getters: {
@@ -62,6 +77,12 @@ export const useGameStore = defineStore('game', {
     },
 
     syncState(backendState: GameStateModel) {
+      // 手牌/轮次一变，上一轮的推荐就失效了
+      this.stateToken++;
+      this.suggestions = [];
+      this.suggestIndex = -1;
+      this.suggestedIds = [];
+
       // 1. Status
       this.status = backendState.is_over ? 'settlement' : 'playing';
       this.winnerId = backendState.winner !== -1 ? (backendState.winner === 0 ? 'human' : `ai-${backendState.winner}`) : null;
@@ -171,6 +192,45 @@ export const useGameStore = defineStore('game', {
     }
   },
 
+    // 推荐出牌：第一次点击拉一组方案，之后每次点击换下一个；
+    // 循环到末尾再点回到第一个（同一轮手牌没变，方案不会变）。
+    async cycleSuggestion() {
+      if (!this.gameId || this.winnerId || this.status !== 'playing') return;
+      if (this.currentPlayerIndex !== 0 || this.suggesting) return;
+
+      if (this.suggestions.length === 0) {
+        this.suggesting = true;
+        const token = this.stateToken;
+        try {
+          const res = await gameApi.suggest(this.gameId);
+          // 请求期间出过牌/换过人，丢弃这次结果
+          if (token !== this.stateToken) return;
+          // 要不起（只有 PASS）时没有可推荐的牌
+          this.suggestions = (res.top_actions || []).filter(a => a.cards.length > 0);
+          this.suggestIndex = 0;
+        } catch (e) {
+          console.error('Suggest failed', e);
+          return;
+        } finally {
+          this.suggesting = false;
+        }
+      } else {
+        this.suggestIndex = (this.suggestIndex + 1) % this.suggestions.length;
+      }
+
+      // 请求期间可能已经出牌/换人
+      if (this.currentPlayerIndex !== 0) {
+        this.suggestions = [];
+        this.suggestIndex = -1;
+        this.suggestedIds = [];
+        return;
+      }
+
+      const current = this.suggestions[this.suggestIndex];
+      this.suggestedIds = current ? current.cards.map(id => id.toString()) : [];
+    },
+
+    // 推荐索引在界面上的展示（1/5）由组件根据 suggestIndex 计算
     async playCards(playerId: string, cards: Card[]) {
       if (!this.gameId) return;
 

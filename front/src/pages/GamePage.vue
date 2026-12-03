@@ -251,8 +251,12 @@ const handlePass = () => {
             :cards="gameStore.humanPlayer.hand"
             :isHuman="true"
             :isTurn="gameStore.humanPlayer.isTurn"
+            :pick-ids="gameStore.suggestedIds"
+            :suggest-count="gameStore.suggestIndex + 1"
+            :suggest-total="gameStore.suggestions.length"
             @play="handlePlay"
             @pass="handlePass"
+            @suggest="gameStore.cycleSuggestion()"
           />
        </div>
     </div>

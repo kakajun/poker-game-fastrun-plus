@@ -15,7 +15,8 @@ if root_dir not in sys.path:
 
 from src.api.ai_service import AIService
 from src.api.fast_service import SessionManager
-from src.api.models import (ActionRequest, GameStartRequest, GameStateModel)
+from src.api.models import (ActionRequest, AIThinkingModel, GameStartRequest,
+                            GameStateModel)
 
 app = FastAPI(title="Poker Game API")
 
@@ -62,6 +63,19 @@ def player_action(game_id: str, request: ActionRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return session.to_dto()
+
+
+@app.get("/game/{game_id}/suggest", response_model=AIThinkingModel)
+def suggest_play(game_id: str):
+    """人类回合的出牌建议（只算不落子，可反复调用换下一个）。"""
+    session = session_manager.get_session(game_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Game not found")
+    if session.state.over:
+        raise HTTPException(status_code=400, detail="game is over")
+    if session.state.current != 0:
+        raise HTTPException(status_code=400, detail="not human turn")
+    return ai_service.suggest(session.state)
 
 
 @app.post("/game/{game_id}/ai", response_model=GameStateModel)
