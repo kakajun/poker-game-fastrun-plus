@@ -31,9 +31,10 @@ const stacks = computed(() => stackGroups(sortedCards.value));
 // 手机横屏（舞台矮）时收窄间距与按钮
 const { stage, compact } = useStage();
 
-// 牌高与 style.css 里 --card-h-large 保持一致（横屏 0.42 × 舞台高度，桌面 256px）。
+// 牌高必须与 style.css 的 --card-h-large 保持一致（桌面 230px，紧凑 0.378 × 舞台高），
+// 否则横向步长与叠放间距会按错误的牌宽算，列位置会错乱。
 const CARD_ASPECT = 116 / 159;
-const cardHeight = computed(() => (compact.value ? stage.h * 0.42 : 256));
+const cardHeight = computed(() => (compact.value ? stage.h * 0.378 : 230));
 const cardWidth = computed(() => cardHeight.value * CARD_ASPECT);
 
 // 同点数叠放的纵向步长：露出每张牌的顶边，够看清点数和花色
@@ -47,12 +48,22 @@ const overlapOffset = computed(() => {
 
   const available = (stage.w || 1280) - (compact.value ? 40 : 64);
   // 一列就是一组同点数的牌，横向只按「列数」重叠，所以每列可以露得比扇形手牌宽得多。
-  // 收紧到 0.58/0.48 牌宽：仍能完整露出每列左上角的点数与花色，但整行更紧凑。
-  const maxStep = cardWidth.value * (compact.value ? 0.48 : 0.58);
+  // 收紧到 0.40/0.31 牌宽：能露出每列左上角的点数（含两位数 10），再紧就会盖住数字。
+  const maxStep = cardWidth.value * (compact.value ? 0.31 : 0.4);
   const fitStep = (available - cardWidth.value) / (n - 1);
   const step = Math.max(Math.min(fitStep, maxStep), cardWidth.value * 0.3);
 
   return step - cardWidth.value; // 负数，作为 marginLeft
+});
+
+// 手牌整行的实际宽度：列数 × 步长（含最后一张整张牌宽）。
+// 子元素用负 margin 交错排布时，容器内容宽度会被「最后一张牌」决定而偏小，
+// 导致整行看起来偏右；这里显式给宽度，居中才准。
+const stripWidth = computed(() => {
+  const n = slotCount(sortedCards.value);
+  if (n <= 0) return 0;
+  const step = cardWidth.value + overlapOffset.value;
+  return (n - 1) * step + cardWidth.value;
 });
 
 // 按「列」布局：同点数的牌共用一个列号，落在同一个横坐标上纵向叠起来。
@@ -228,7 +239,11 @@ const canPlay = computed(() => {
     <!-- Cards Display (Standard Fan Layout) -->
     <!-- 窄屏允许横向滚动，避免整手牌被挤出屏幕 -->
     <div class="w-full overflow-x-auto overflow-y-hidden hand-strip">
-      <div class="flex items-end justify-center min-w-max" :class="compact ? 'px-2 pt-1 pb-1' : 'px-6 pt-8 pb-2'">
+      <div
+        class="flex items-end justify-start shrink-0 mx-auto"
+        :class="compact ? 'px-2 pt-1 pb-1' : 'px-6 pt-8 pb-2'"
+        :style="{ width: `${stripWidth + (compact ? 16 : 48)}px` }"
+      >
         <div
           v-for="(card, index) in sortedCards"
           :key="card.id"
