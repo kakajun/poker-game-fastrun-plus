@@ -19,9 +19,9 @@
   --card-h-small: 57px;
   --card-h-normal: 87px;
   --card-h-large: 153px;
-  /* 待打出区（桌面上已出的牌）比普通牌小一号，避免 4 张同点数叠起来过高 */
-  --card-h-played: 72px;
-  --card-step-played: 9px;
+  /* 待打出区（桌面上已出的牌）：2026-12-03 放大到 2 倍（原 72/9） */
+  --card-h-played: 144px;
+  --card-step-played: 18px;
 }
 
 html,
@@ -73,6 +73,6 @@ body {
   --card-h-small: calc(var(--app-h) * 0.102);
   --card-h-normal: calc(var(--app-h) * 0.156);
   --card-h-large: calc(var(--app-h) * 0.252);
-  --card-h-played: calc(var(--app-h) * 0.081);
-  --card-step-played: calc(var(--app-h) * 0.0144);
+  --card-h-played: calc(var(--app-h) * 0.162);
+  --card-step-played: calc(var(--app-h) * 0.0288);
 }

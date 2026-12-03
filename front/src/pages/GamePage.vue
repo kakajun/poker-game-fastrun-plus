@@ -57,15 +57,16 @@ const playedLayout = computed(() => {
   };
 
   return {
-    0: build(gameStore.lastPlayedCardsByPlayer[0], 0.21),
-    1: build(gameStore.lastPlayedCardsByPlayer[1], 0.39),
-    2: build(gameStore.lastPlayedCardsByPlayer[2], 0.39),
+    0: build(gameStore.lastPlayedCardsByPlayer[0], 0.5),
+    1: build(gameStore.lastPlayedCardsByPlayer[1], 0.5),
+    2: build(gameStore.lastPlayedCardsByPlayer[2], 0.5),
   };
 });
 
 // 对手的牌背竖列：像实体牌堆一样一层压一层，只露出上沿
+// 2026-12-03：整块放大到 2 倍（牌面 30×42 → 60×84），露边收紧一点，15 张也不至于顶到出牌区
 const backSize = computed(() =>
-  compact.value ? { w: 20, h: 27, step: 6 } : { w: 30, h: 42, step: 11 },
+  compact.value ? { w: 40, h: 54, step: 7 } : { w: 60, h: 84, step: 11 },
 );
 
 const backStackStyle = (count: number) => {
@@ -158,7 +159,11 @@ const handlePass = () => {
 
     <!-- Top Area: Opponents -->
     <!-- 布局参照 QQ 大厅：立绘在外侧、牌背竖列在靠中一侧，右侧镜像 -->
-    <div class="flex justify-between items-start relative" :class="compact ? 'px-1 pt-0.5' : 'px-8 pt-4'">
+    <!-- 手机横屏：立绘/牌背放大后高度吃紧，改绝对定位浮在上层，不再挤压中间出牌区和底部手牌 -->
+    <div
+      class="flex justify-between items-start"
+      :class="compact ? 'absolute top-[38px] left-0 right-0 px-1 pt-0.5 z-20' : 'relative px-8 pt-4'"
+    >
 
       <!-- Opponent 1 (Left) -->
       <div class="relative shrink-0">
@@ -169,13 +174,13 @@ const handlePass = () => {
               :src="bot1Avatar"
               alt="Bot 1"
               class="object-contain select-none"
-              :class="compact ? 'h-[70px]' : 'h-[168px]'"
+              :class="compact ? 'h-[140px]' : 'h-[336px]'"
               style="filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));"
               draggable="false"
             />
             <div
               class="rounded-full bg-black/45 text-white font-bold whitespace-nowrap"
-              :class="compact ? 'px-1.5 text-[9px] leading-4 -mt-1' : 'px-2.5 text-xs leading-5 mt-0.5'"
+              :class="compact ? 'px-2 text-[13px] leading-5 -mt-1' : 'px-3.5 text-lg leading-7 mt-1'"
             >
               Bot 1
             </div>
@@ -196,10 +201,10 @@ const handlePass = () => {
                 ></div>
               </div>
             </div>
-            <div class="text-white/85 whitespace-nowrap" :class="compact ? 'text-[9px] leading-4 mt-1' : 'text-xs mt-2'">
+            <div class="text-white/85 whitespace-nowrap" :class="compact ? 'text-[13px] leading-5 mt-1' : 'text-lg mt-2'">
               剩 {{ gameStore.opponent1?.cardsCount || 0 }} 张
             </div>
-            <div v-if="gameStore.opponent1?.isTurn" class="text-yellow-300 font-bold animate-pulse whitespace-nowrap" :class="compact ? 'text-[9px] leading-4' : 'text-sm mt-1'">
+            <div v-if="gameStore.opponent1?.isTurn" class="text-yellow-300 font-bold animate-pulse whitespace-nowrap" :class="compact ? 'text-[13px] leading-5' : 'text-lg mt-1'">
               思考中…
             </div>
           </div>
@@ -208,8 +213,8 @@ const handlePass = () => {
         <!-- Opponent 1's Played Cards Area -->
         <div
           v-if="gameStore.lastPlayedCardsByPlayer[1]"
-          class="absolute flex justify-center"
-          :class="compact ? 'top-[74px] left-[124px]' : 'top-[210px] left-[330px]'"
+          class="absolute flex"
+          :class="compact ? 'top-[16px] left-[205px]' : 'top-[60px] left-[322px]'"
         >
           <div
             v-for="(card, index) in gameStore.lastPlayedCardsByPlayer[1]"
@@ -248,10 +253,10 @@ const handlePass = () => {
                 ></div>
               </div>
             </div>
-            <div class="text-white/85 whitespace-nowrap" :class="compact ? 'text-[9px] leading-4 mt-1' : 'text-xs mt-2'">
+            <div class="text-white/85 whitespace-nowrap" :class="compact ? 'text-[13px] leading-5 mt-1' : 'text-lg mt-2'">
               剩 {{ gameStore.opponent2?.cardsCount || 0 }} 张
             </div>
-            <div v-if="gameStore.opponent2?.isTurn" class="text-yellow-300 font-bold animate-pulse whitespace-nowrap" :class="compact ? 'text-[9px] leading-4' : 'text-sm mt-1'">
+            <div v-if="gameStore.opponent2?.isTurn" class="text-yellow-300 font-bold animate-pulse whitespace-nowrap" :class="compact ? 'text-[13px] leading-5' : 'text-lg mt-1'">
               思考中…
             </div>
           </div>
@@ -262,13 +267,13 @@ const handlePass = () => {
               :src="bot2Avatar"
               alt="Bot 2"
               class="object-contain select-none"
-              :class="compact ? 'h-[70px]' : 'h-[168px]'"
+              :class="compact ? 'h-[140px]' : 'h-[336px]'"
               style="filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));"
               draggable="false"
             />
             <div
               class="rounded-full bg-black/45 text-white font-bold whitespace-nowrap"
-              :class="compact ? 'px-1.5 text-[9px] leading-4 -mt-1' : 'px-2.5 text-xs leading-5 mt-0.5'"
+              :class="compact ? 'px-2 text-[13px] leading-5 -mt-1' : 'px-3.5 text-lg leading-7 mt-1'"
             >
               Bot 2
             </div>
@@ -278,8 +283,8 @@ const handlePass = () => {
         <!-- Opponent 2's Played Cards Area -->
         <div
           v-if="gameStore.lastPlayedCardsByPlayer[2]"
-          class="absolute flex justify-center"
-          :class="compact ? 'top-[74px] -left-[112px]' : 'top-[210px] -left-[300px]'"
+          class="absolute flex justify-end"
+          :class="compact ? 'top-[16px] -left-[138px] w-[138px]' : 'top-[60px] -left-[315px] w-[315px]'"
         >
           <div
             v-for="(card, index) in gameStore.lastPlayedCardsByPlayer[2]"
@@ -299,7 +304,7 @@ const handlePass = () => {
       :class="compact ? 'flex-1 justify-center pb-[calc(var(--card-h-large)+96px)]' : 'pb-8 min-h-[400px]'"
     >
        <!-- Player's Played Cards Area -->
-       <div v-if="gameStore.lastPlayedCardsByPlayer[0]" class="flex justify-center" :class="compact ? 'mt-0' : '-mt-80'">
+       <div v-if="gameStore.lastPlayedCardsByPlayer[0]" class="flex justify-center" :class="compact ? 'mt-0' : '-mt-[268px]'">
           <div
             v-for="(card, index) in gameStore.lastPlayedCardsByPlayer[0]"
             :key="card.id"
