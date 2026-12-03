@@ -184,4 +184,6 @@ docs/images/          # README 截图
 
 ## 许可证
 
-代码 MIT；`front/public/sfx/` 下的语音/音效素材来自 [palemoky/fight-the-landlord](https://github.com/palemoky/fight-the-landlord)，按其 GPL-3.0 许可使用。
+代码采用 [MIT 许可证](LICENSE)：可自由使用、修改、分发，保留版权声明即可。
+
+`front/public/sfx/` 下的语音/音效素材来自 [palemoky/fight-the-landlord](https://github.com/palemoky/fight-the-landlord)，按其 GPL-3.0 许可使用——这部分素材不适用 MIT，闭源分发前请自行替换。
